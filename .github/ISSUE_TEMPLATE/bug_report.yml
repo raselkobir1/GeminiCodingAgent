@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as specified
+labels: [bug]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      multiple: true
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Backend API
+        - Agent / tools
+        - Security (paths, secrets, commands)
+        - Frontend
+        - Database
+        - MCP
+        - RAG
+        - CI / repository
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result (logs, errors)
+      description: Remove any API keys or secrets before pasting.
+    validations:
+      required: true

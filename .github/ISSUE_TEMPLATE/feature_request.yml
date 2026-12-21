@@ -1,0 +1,37 @@
+name: Feature / Task
+description: A feature or implementation task from the specification
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase
+      options:
+        - Phase 1 — Foundation, Auth and Chat
+        - Phase 2 — Workspaces
+        - Phase 3 — Tools, Function Calling and Approvals
+        - Phase 4 — Command Execution and Verification
+        - Phase 5 — MCP
+        - Phase 6 — RAG and Project Memory
+        - Phase 7 — Advanced Agent Experience
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: Spec section
+      placeholder: "e.g. §6.3.3 Edit format"
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What should be built?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] ..."
+    validations:
+      required: true

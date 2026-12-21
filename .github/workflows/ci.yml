@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend:
+    name: Backend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect solution
+        id: detect
+        shell: bash
+        run: |
+          if ls *.slnx *.sln >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No solution yet - skipping backend build."
+          fi
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.detect.outputs.exists == 'true'
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        if: steps.detect.outputs.exists == 'true'
+        run: dotnet restore
+
+      - name: Build
+        if: steps.detect.outputs.exists == 'true'
+        run: dotnet build --no-restore -c Release
+
+      - name: Unit tests
+        if: steps.detect.outputs.exists == 'true' && hashFiles('tests/GeminiCodingAgent.UnitTests/*.csproj') != ''
+        run: dotnet test tests/GeminiCodingAgent.UnitTests --no-build -c Release --logger trx --results-directory TestResults
+
+      # Testcontainers needs Docker, which GitHub provides on Linux runners.
+      - name: Integration tests
+        if: steps.detect.outputs.exists == 'true' && runner.os == 'Linux' && hashFiles('tests/GeminiCodingAgent.IntegrationTests/*.csproj') != ''
+        run: dotnet test tests/GeminiCodingAgent.IntegrationTests --no-build -c Release --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always() && steps.detect.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: TestResults
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/gemini-coding-agent-ui
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect Angular app
+        id: detect
+        shell: bash
+        working-directory: .
+        run: |
+          if [ -f frontend/gemini-coding-agent-ui/package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No Angular app yet - skipping frontend build."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.exists == 'true'
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/gemini-coding-agent-ui/package-lock.json
+
+      - name: Install
+        if: steps.detect.outputs.exists == 'true'
+        run: npm ci
+
+      - name: Build
+        if: steps.detect.outputs.exists == 'true'
+        run: npm run build
+
+      - name: Test
+        if: steps.detect.outputs.exists == 'true'
+        run: npm test -- --watch=false

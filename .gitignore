@@ -1,0 +1,47 @@
+# ---- .NET ----
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+*.userprefs
+.vs/
+TestResults/
+*.trx
+*.coverage
+coverage/
+artifacts/
+
+# ---- Angular / Node ----
+node_modules/
+dist/
+.angular/
+npm-debug.log*
+yarn-error.log*
+
+# ---- IDEs / OS ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ---- Secrets (never commit) ----
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.pfx
+*.p12
+secrets.json
+appsettings.*.local.json
+appsettings.Production.json
+
+# ---- Local data ----
+.data/
+logs/
+*.log
