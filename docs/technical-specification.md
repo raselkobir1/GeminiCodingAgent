@@ -1084,7 +1084,7 @@ Repository: `https://github.com/raselkobir1/GeminiCodingAgent` (private).
 
 | File | Purpose |
 |---|---|
-| `workflows/ci.yml` | Build + test backend on Windows, macOS, Ubuntu; build + test frontend; runs on push to `main` and on PRs. Jobs skip cleanly until the solution / Angular app exist. |
+| `workflows/ci.yml` | Build + test backend on Windows, macOS, Ubuntu; build + test frontend; runs on push to `main` and on PRs. Integration tests (Testcontainers) run on Ubuntu. |
 | `dependabot.yml` | Weekly updates for NuGet, npm and GitHub Actions |
 | `pull_request_template.md` | Summary, phase, checklist (build, tests, security, docs) |
 | `ISSUE_TEMPLATE/feature_request.yml` | Feature/task with phase selection |
