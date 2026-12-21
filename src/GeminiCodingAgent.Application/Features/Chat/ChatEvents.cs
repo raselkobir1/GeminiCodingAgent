@@ -1,0 +1,26 @@
+namespace GeminiCodingAgent.Application.Features.Chat;
+
+public sealed record SendMessageRequest(string Content);
+
+/// <summary>Events streamed to the client while the assistant answers.</summary>
+public abstract record ChatStreamEvent;
+
+public sealed record MessageStartedEvent(
+    Guid ConversationId,
+    Guid UserMessageId,
+    Guid AssistantMessageId,
+    string Model,
+    string ConversationTitle) : ChatStreamEvent;
+
+public sealed record TextDeltaEvent(string Text) : ChatStreamEvent;
+
+public sealed record UsageEvent(
+    int InputTokens,
+    int OutputTokens,
+    int ThinkingTokens,
+    int TotalTokens,
+    decimal? EstimatedCostUsd) : ChatStreamEvent;
+
+public sealed record MessageCompletedEvent(Guid AssistantMessageId, string Status, string? FinishReason) : ChatStreamEvent;
+
+public sealed record ChatErrorEvent(string Message) : ChatStreamEvent;
