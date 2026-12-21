@@ -1,5 +1,5 @@
 # Gemini-Powered AI Coding Agent
-## Technical Design & Implementation Specification — v2.0
+## Technical Design & Implementation Specification — v2.1
 
 | | |
 |---|---|
@@ -53,6 +53,18 @@ This document is the single source of truth for building the Gemini Coding Agent
 | 23 | Cost tracking | No data source | `AIUsageRecords` from Gemini usage metadata, see §7.6 |
 | 24 | Gemini model | Placeholder | `gemini-helium` by default, configurable, see §7.2 |
 | 25 | Repository management | Not described | GitHub + `.github/` folder (CI, templates, Dependabot), see §19 |
+
+### v2.1 (Phase 1 implementation)
+
+| # | Area | v2.0 | v2.1 decision |
+|---|---|---|---|
+| 26 | First user | Created from `Auth:InitialUser:*` secrets, forced password change | First-run **setup screen** (`POST /api/auth/setup`, works only while no user exists). No password in config. See §13.1 |
+| 27 | JWT signing key | Required in User Secrets | Optional; if not set, a random 64-byte key is created once in `{DataRoot}/keys/` |
+| 28 | Gemini API surface | Not specified | `generateContent` / `streamGenerateContent?alt=sse` with `x-goog-api-key` header. Google now calls this API "legacy" (still fully supported) and recommends the newer Interactions API; migrating is isolated to `Infrastructure/AI/Gemini`. See §7.3 |
+| 29 | Local dev DB password | Secrets only | The Docker PostgreSQL bound to `127.0.0.1` uses a non-secret default (`gemini_agent_dev`) in `appsettings.Development.json`; any other database uses secrets |
+| 30 | Offline AI | Test-only fake | `AI:Provider = "Fake"` also lets you run the whole app without a Gemini key |
+| 31 | Folder name | `Features/Conversation` | `Features/Conversations` (avoids a clash with the `Conversation` entity) |
+| 32 | Clock abstraction | `IClock` | .NET's built-in `TimeProvider` |
 
 ---
 
@@ -201,7 +213,7 @@ GeminiCodingAgent/
 │   │   │   ├── Chat/
 │   │   │   ├── CodingAgent/
 │   │   │   ├── Workspace/
-│   │   │   ├── Conversation/
+│   │   │   ├── Conversations/
 │   │   │   └── KnowledgeBase/
 │   │   ├── Agents/
 │   │   ├── Orchestration/
@@ -519,7 +531,7 @@ public interface IEmbeddingService
 
 - `AIRequest` contains: system instruction, messages (text, inline data, function calls, function results), tool declarations, model ID, generation settings.
 - Each message carries an opaque `ProviderPayload` (raw JSON) so provider-specific data (e.g. thought signatures) round-trips unchanged.
-- Implementation: `GeminiChatService` in `Infrastructure/AI/Gemini`, using a typed `HttpClient` against the Gemini REST API. If Google's official .NET SDK supports streaming + function calling + signature round-tripping when Phase 1 starts, it may be used **inside** the adapter instead. Microsoft.Extensions.AI `IChatClient` is optional and must not leak into Application.
+- Implementation: `GeminiChatService` in `Infrastructure/AI/Gemini`, using a typed `HttpClient` against `POST models/{model}:streamGenerateContent?alt=sse` with the `x-goog-api-key` header (never a `?key=` query string, so the key cannot end up in logs). Streamed parts are merged only when neither carries a `thoughtSignature` or `thought` flag, and the full model turn is stored unchanged. If Google's official .NET SDK supports streaming + function calling + signature round-tripping when Phase 1 starts, it may be used **inside** the adapter instead. Microsoft.Extensions.AI `IChatClient` is optional and must not leak into Application.
 - Resilience: `Microsoft.Extensions.Http.Resilience` with retry on 429/5xx (exponential backoff + jitter, honour `Retry-After`), timeout and circuit breaker. Retries are for the HTTP call only, never for tool execution.
 
 ## 7.4 Function calling cycle
@@ -745,11 +757,13 @@ Users
 
 # 12. Backend API Design
 
-Base URL `/api`. All endpoints except `POST /api/auth/login` and `GET /api/health` require a JWT.
+Base URL `/api`. All endpoints except `GET /api/auth/setup-status`, `POST /api/auth/setup`, `POST /api/auth/login` and `GET /api/health` require a JWT (fallback authorization policy).
 
 ### Auth
 ```http
-POST   /api/auth/login            → { accessToken, expiresAt }
+GET    /api/auth/setup-status     → { setupRequired }
+POST   /api/auth/setup            → { accessToken, expiresAt, user }   (only while no user exists)
+POST   /api/auth/login            → { accessToken, expiresAt, user }
 GET    /api/auth/me
 POST   /api/auth/change-password
 ```
@@ -831,9 +845,10 @@ Errors use RFC 7807 `ProblemDetails`. Validation uses DataAnnotations plus hand-
 
 ## 13.1 Authentication (single-user JWT)
 
-- One local user. On first start, if no user exists, the API creates one from `Auth:InitialUser:Username` / `Auth:InitialUser:Password` (User Secrets) and forces a password change on first login.
+- One local user. While no user exists, the UI shows a **first-run setup** screen; `POST /api/auth/setup` creates the user and is refused (409) afterwards. The API is bound to `localhost`, so only this computer can reach setup.
 - Password stored with ASP.NET Core `PasswordHasher<TUser>` (PBKDF2).
-- `POST /api/auth/login` returns a JWT (HMAC-SHA256, key ≥ 32 bytes from User Secrets `Auth:Jwt:SigningKey`), lifetime 8 h. No refresh tokens in v1; the user logs in again.
+- `POST /api/auth/login` returns a JWT (HMAC-SHA256), lifetime 8 h. The key comes from `Auth:Jwt:SigningKey` (≥ 32 bytes, User Secrets/env) or, if unset, from a random key file created once in `{DataRoot}/keys/`. No refresh tokens in v1; the user logs in again.
+- Username: 3–50 characters `[a-z0-9._-]`, stored lower-case. Password: 12–256 characters. A login for an unknown user still runs a hash check so timing does not reveal whether the user exists.
 - Login rate limited (ASP.NET Core rate limiter: 5 attempts/min).
 - Angular stores the token in memory + `sessionStorage` and attaches it with an HTTP interceptor.
 - API binds to `localhost` only; CORS allows only the Angular dev origin (`http://localhost:4200`).
@@ -945,7 +960,11 @@ The system prompt is not a security boundary. Every important rule is enforced i
 }
 ```
 
-Secrets (`Gemini:ApiKey`, `Auth:Jwt:SigningKey`, `Auth:InitialUser:*`, DB password) come only from User Secrets or environment variables.
+Secrets (`Gemini:ApiKey`, optional `Auth:Jwt:SigningKey`, passwords of any non-local database) come only from User Secrets or environment variables. The web API's `UserSecretsId` is `gemini-coding-agent`, so the key can be set before or after the project exists:
+
+```bash
+dotnet user-secrets set "Gemini:ApiKey" "<key>" --id gemini-coding-agent
+```
 
 `Storage:DataRoot` empty means the OS default: `%LOCALAPPDATA%\GeminiCodingAgent` on Windows, `~/Library/Application Support/GeminiCodingAgent` on macOS (via `Environment.SpecialFolder.LocalApplicationData`).
 
@@ -989,6 +1008,8 @@ Build incrementally. One phase per GitHub milestone; each phase merges through p
 - Unit + integration tests; CI green on Windows, macOS, Ubuntu.
 
 **Deliverable:** A working, authenticated Gemini chat with saved, searchable conversations.
+
+**Status:** implemented on branch `phase-1/foundation` (31 backend unit tests, 8 integration tests, 12 frontend tests).
 
 ## Phase 2 — Workspaces and Project Understanding
 - Register workspaces; `PathGuard`, secret deny list, extension allowlist (with heavy unit tests on both OSs).

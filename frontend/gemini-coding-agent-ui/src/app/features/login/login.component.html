@@ -1,0 +1,52 @@
+<main class="login">
+  <section class="card">
+    <h1>Gemini Coding Agent</h1>
+
+    @if (loading()) {
+      <p class="muted">Loading…</p>
+    } @else {
+      <p class="muted">
+        @if (setupRequired()) {
+          First run: create your local account. Only you can use this app.
+        } @else {
+          Sign in to continue.
+        }
+      </p>
+
+      <form (ngSubmit)="submit()" #form="ngForm">
+        <label>
+          Username
+          <input name="username" [(ngModel)]="username" required autocomplete="username" autofocus />
+        </label>
+
+        <label>
+          Password
+          <input
+            name="password"
+            type="password"
+            [(ngModel)]="password"
+            required
+            [attr.minlength]="setupRequired() ? 12 : null"
+            [attr.autocomplete]="setupRequired() ? 'new-password' : 'current-password'"
+          />
+        </label>
+
+        @if (setupRequired()) {
+          <label>
+            Confirm password
+            <input name="confirmPassword" type="password" [(ngModel)]="confirmPassword" required autocomplete="new-password" />
+          </label>
+          <p class="hint">At least 12 characters. Username: 3-50 letters, digits, '.', '_' or '-'.</p>
+        }
+
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+
+        <button type="submit" [disabled]="busy() || form.invalid">
+          {{ busy() ? 'Please wait…' : setupRequired() ? 'Create account' : 'Sign in' }}
+        </button>
+      </form>
+    }
+  </section>
+</main>
