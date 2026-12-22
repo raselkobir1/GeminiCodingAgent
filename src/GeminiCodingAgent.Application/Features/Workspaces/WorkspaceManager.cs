@@ -57,7 +57,7 @@ public sealed class WorkspaceManager(
         await workspaces.GetForUserAsync(id, userId, ct) ?? throw new NotFoundException("Workspace");
 
     /// <summary>The folder must exist, be fully qualified, and not be a drive root, the home folder or a parent of it.</summary>
-    internal string ValidateRoot(string? rootPath)
+    public string ValidateRoot(string? rootPath)
     {
         var input = rootPath?.Trim().Trim('"') ?? string.Empty;
         if (input.Length == 0 || !Path.IsPathFullyQualified(input))

@@ -8,7 +8,7 @@ A personal, local-first AI coding assistant: a chat app plus a coding agent that
 - **Memory:** PostgreSQL + pgvector
 - **Runs on:** macOS and Windows
 
-> **Status:** Phases 1–4 are implemented: streaming chat, workspaces with safe file browsing and search, chat attachments, and the coding agent that edits files with your approval, verifies them by building and testing, and can undo its changes. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
+> **Status:** Phases 1–5 are implemented: streaming chat, workspaces with safe file browsing and search, chat attachments, and the coding agent that edits files with your approval, verifies them by building and testing, and can undo its changes. Its read and build/test tools run in a local MCP server. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
 
 ## Prerequisites
 
@@ -68,6 +68,21 @@ Safety rules that always apply, whatever the tool permissions say: the agent can
 
 With the offline fake AI you can try the flow without a key: each line `call: tool_name {json}` in the task becomes one tool call, for example `call: read_file {"path":"README.md"}`.
 
+### MCP tool server
+
+The read, git and build/test tools run in `GeminiCodingAgent.McpServer`, a [Model Context Protocol](https://modelcontextprotocol.io) server that the API starts for each workspace (stdio, no network port) and stops after 10 idle minutes. Approvals, permissions, previews and undo stay in the API; the server checks paths, secret files and command arguments again on its own. Writes (create/edit/write file) stay in the API, because their undo history lives in the database. Tools that ran through the server show an **MCP** tag on the run page. If the server cannot start, the same tools run inside the API (set `Mcp:Enabled` to `false` to always do that).
+
+The server also works with other MCP clients. It is built to `src/GeminiCodingAgent.McpServer/bin/<Debug|Release>/net10.0/` (and copied to `mcp-server/` next to the API). For example, in an MCP client's configuration:
+
+```json
+{
+  "command": "dotnet",
+  "args": ["<path>/GeminiCodingAgent.McpServer.dll", "--root", "<full path of your project>"]
+}
+```
+
+On its own the server offers only the read-only tools. Add `--allow-commands` for build/test/npm and `--allow-writes` for file changes. Outside this app nothing asks you before those run (unless your MCP client does), and changes cannot be undone. Workspace settings come from environment variables prefixed `GCA_MCP_` (e.g. `GCA_MCP_Workspace__MaxFileSizeBytes`).
+
 ### Attachments
 
 Use the 📎 button in the chat box to attach up to 5 files (10 MB each): code and text files, PNG/JPEG/WebP images, and PDFs. Secret files are refused. Attachments are stored under the app's data folder, not in your project.
@@ -110,6 +125,6 @@ docs/                                 Technical specification
 2. ~~Workspaces and project understanding~~
 3. ~~Tools, function calling and approvals~~
 4. ~~Command execution and verification~~
-5. MCP
+5. ~~MCP~~
 6. RAG and project memory
 7. Advanced agent experience

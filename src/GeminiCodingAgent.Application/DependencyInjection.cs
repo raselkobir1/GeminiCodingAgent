@@ -34,7 +34,9 @@ public static class DependencyInjection
         services.AddScoped<IToolProvider, WorkspaceToolProvider>();
         services.AddScoped<IToolProvider, GitToolProvider>();
         services.AddScoped<IToolProvider, CommandToolProvider>();
-        services.AddScoped<ToolRegistry>();
+        services.AddScoped<IRunDiffSource>(sp => sp.GetRequiredService<ChangeSetManager>());
+        services.AddScoped(sp => new ToolRegistry(
+            sp.GetServices<IToolProvider>(), sp.GetService<Features.Agent.Tools.Mcp.IMcpToolHost>(), sp.GetRequiredService<WorkspaceManager>()));
         services.AddScoped<FileEditService>();
         services.AddScoped<ToolPolicyManager>();
         services.AddScoped<AgentStepRecorder>();

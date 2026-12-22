@@ -24,7 +24,7 @@ public sealed partial class CommandToolProvider(
     IProcessRunner processes,
     IFileSystem fileSystem,
     PathGuard guard,
-    ChangeSetManager changeSets,
+    IRunDiffSource runDiffs,
     IOptions<AgentOptions> options) : IToolProvider
 {
     /// <summary>Shown before every command (spec §13.4): the allowlist limits commands, not the code they run.</summary>
@@ -94,7 +94,7 @@ public sealed partial class CommandToolProvider(
     {
         var workspace = await workspaces.GetOwnedAsync(context.UserId, context.WorkspaceId, ct);
         var plan = Plan(invocation.Name, invocation.Arguments, workspace);
-        var diff = await changeSets.GetRunDiffAsync(context.RunId, workspace, ct);
+        var diff = await runDiffs.GetRunDiffAsync(context.RunId, workspace, ct);
         return new ToolPreview($"Run {plan.Display}", diff, TrustWarning);
     }
 

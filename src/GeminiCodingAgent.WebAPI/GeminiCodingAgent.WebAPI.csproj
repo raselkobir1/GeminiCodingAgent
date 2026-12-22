@@ -5,6 +5,8 @@
   <ItemGroup>
     <ProjectReference Include="..\GeminiCodingAgent.Application\GeminiCodingAgent.Application.csproj" />
     <ProjectReference Include="..\GeminiCodingAgent.Infrastructure\GeminiCodingAgent.Infrastructure.csproj" />
+    <!-- Built before the API and copied to mcp-server/ next to it; the API starts it per workspace (spec §10). -->
+    <ProjectReference Include="..\GeminiCodingAgent.McpServer\GeminiCodingAgent.McpServer.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Serilog.AspNetCore" />
@@ -16,4 +18,23 @@
   <ItemGroup>
     <InternalsVisibleTo Include="GeminiCodingAgent.IntegrationTests" />
   </ItemGroup>
+  <!-- The MCP server keeps its own folder, so its dependency files never mix with the API's. -->
+  <Target Name="CopyMcpServer" AfterTargets="Build">
+    <MSBuild Projects="..\GeminiCodingAgent.McpServer\GeminiCodingAgent.McpServer.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_McpServerTarget" />
+    </MSBuild>
+    <PropertyGroup>
+      <_McpServerDir>@(_McpServerTarget->'%(RootDir)%(Directory)')</_McpServerDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_McpServerFiles Include="$(_McpServerDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_McpServerFiles)" DestinationFiles="@(_McpServerFiles->'$(OutDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishMcpServer" AfterTargets="Publish">
+    <ItemGroup>
+      <_McpServerBuilt Include="$(OutDir)mcp-server\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_McpServerBuilt)" DestinationFiles="@(_McpServerBuilt->'$(PublishDir)mcp-server\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

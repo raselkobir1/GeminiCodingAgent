@@ -3,6 +3,7 @@
     <Project Path="src/GeminiCodingAgent.Application/GeminiCodingAgent.Application.csproj" />
     <Project Path="src/GeminiCodingAgent.Domain/GeminiCodingAgent.Domain.csproj" />
     <Project Path="src/GeminiCodingAgent.Infrastructure/GeminiCodingAgent.Infrastructure.csproj" />
+    <Project Path="src/GeminiCodingAgent.McpServer/GeminiCodingAgent.McpServer.csproj" />
     <Project Path="src/GeminiCodingAgent.WebAPI/GeminiCodingAgent.WebAPI.csproj" />
   </Folder>
   <Folder Name="/tests/">
