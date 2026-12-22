@@ -9,7 +9,10 @@ public sealed class AgentOptions
     public int MaxToolIterations { get; set; } = 25;
 
     /// <summary>Maximum working time per run; time spent waiting for approval does not count.</summary>
-    public int MaxActiveMinutes { get; set; } = 15;
+    public int MaxActiveMinutes { get; set; } = 30;
+
+    /// <summary>A build, test or npm command is stopped (with its whole process tree) after this long.</summary>
+    public int CommandTimeoutMinutes { get; set; } = 5;
 
     public long MaxInputTokensPerRun { get; set; } = 1_000_000;
 

@@ -108,6 +108,12 @@
     color: #1a7f37;
   }
 
+  .command-summary {
+    margin-left: auto;
+    font-size: 12px;
+    opacity: 0.75;
+  }
+
   .outcome {
     font-size: 11px;
     text-transform: uppercase;
@@ -148,6 +154,16 @@
   h3 {
     margin: 0;
     font-size: 14px;
+    font-family: var(--mono, monospace);
+  }
+
+  .warning {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #fff4ce;
+    color: #5c4400;
+    font-size: 13px;
   }
 
   .actions,

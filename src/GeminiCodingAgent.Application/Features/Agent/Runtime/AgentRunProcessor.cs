@@ -305,6 +305,7 @@ public sealed partial class AgentRunProcessor(
                     ["risk"] = AgentNames.Of(definition.Risk),
                     ["arguments"] = arguments!.DeepClone(),
                     ["preview"] = preview.Diff,
+                    ["warning"] = preview.Warning,
                     ["expiresAt"] = request.ExpiresAt,
                 }.ToJsonString(),
                 toolCallId: call.Id,
@@ -327,7 +328,8 @@ public sealed partial class AgentRunProcessor(
         try
         {
             var result = await provider.ExecuteAsync(new ToolInvocation(call.Id, call.Name, arguments), context, ct);
-            await RecordResultAsync(run, call, ToolOutcome.Succeeded, result.Output, result.Data, stopwatch.ElapsedMilliseconds, ct);
+            await RecordResultAsync(run, call, result.IsFailure ? ToolOutcome.Failed : ToolOutcome.Succeeded, result.Output, result.Data,
+                stopwatch.ElapsedMilliseconds, ct, result.LogMessage);
         }
         catch (Exception ex) when (ToFailure(ex) is { } failure)
         {
@@ -354,7 +356,8 @@ public sealed partial class AgentRunProcessor(
     };
 
     private async Task RecordResultAsync(
-        AgentRun run, StoredCall call, ToolOutcome outcome, string output, JsonObject? data, long durationMs, CancellationToken ct)
+        AgentRun run, StoredCall call, ToolOutcome outcome, string output, JsonObject? data, long durationMs, CancellationToken ct,
+        string? logMessage = null)
     {
         var forModel = Truncate(output, _limits.ToolResultMaxChars);
         var stepData = data?.DeepClone().AsObject() ?? [];
@@ -363,7 +366,7 @@ public sealed partial class AgentRunProcessor(
             toolCallId: call.Id, toolName: call.Name, outcome: outcome);
         executionLogs.Add(new ToolExecutionLog(
             run.UserId, run.WorkspaceId, run.Id, call.Name, Truncate(call.ArgumentsJson, MaxLoggedChars), outcome,
-            outcome == ToolOutcome.Succeeded ? null : Truncate(output, MaxLoggedChars), durationMs, Now()));
+            logMessage ?? (outcome == ToolOutcome.Succeeded ? null : Truncate(output, MaxLoggedChars)), durationMs, Now()));
         if (outcome == ToolOutcome.Blocked)
         {
             LogBlocked(logger, call.Name, run.Id, Truncate(output, 300));

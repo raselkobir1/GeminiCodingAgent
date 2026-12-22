@@ -8,7 +8,7 @@ A personal, local-first AI coding assistant: a chat app plus a coding agent that
 - **Memory:** PostgreSQL + pgvector
 - **Runs on:** macOS and Windows
 
-> **Status:** Phases 1–3 are implemented: streaming chat, workspaces with safe file browsing and search, chat attachments, and the coding agent that edits files with your approval and can undo its changes. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
+> **Status:** Phases 1–4 are implemented: streaming chat, workspaces with safe file browsing and search, chat attachments, and the coding agent that edits files with your approval, verifies them by building and testing, and can undo its changes. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
 
 ## Prerequisites
 
@@ -64,6 +64,8 @@ When a run has finished, its page lists every changed file with its diff and an 
 
 Safety rules that always apply, whatever the tool permissions say: the agent cannot touch secret files, build folders or anything outside the workspace; edits need the file's current SHA-256 (so it cannot overwrite changes it has not seen); writes are atomic and keep the file's encoding and line endings; git tools are read-only. Under *Show tool permissions* you can let specific tools run without asking, or turn tools off. Overwriting a whole file always needs approval. Limits per run (model calls, tokens, cost, working time) are in `appsettings.json` under `Agent`.
 
+**Build and test.** The agent can run `dotnet build`, `dotnet test`, `dotnet restore`, `dotnet format` and `npm ci`, `npm install`, `npm run build`, `npm test`. It does this after changing code, reads the compiler errors or failed tests, fixes them and runs the command again. These are the only commands it can run; it can fill in only a project path inside the workspace, Debug/Release and a test filter. npm never runs install scripts. Each command asks for approval by default, with a warning and the run's changes so far, because **building or testing runs the project's own code**: only use workspaces you trust. Commands stop after `Agent:CommandTimeoutMinutes` (default 5), and stopping a run stops the whole process tree. `dotnet` (and `npm` for front-end projects) must be installed on the machine running the API.
+
 With the offline fake AI you can try the flow without a key: each line `call: tool_name {json}` in the task becomes one tool call, for example `call: read_file {"path":"README.md"}`.
 
 ### Attachments
@@ -107,7 +109,7 @@ docs/                                 Technical specification
 1. ~~Foundation, auth and chat~~
 2. ~~Workspaces and project understanding~~
 3. ~~Tools, function calling and approvals~~
-4. Command execution and verification
+4. ~~Command execution and verification~~
 5. MCP
 6. RAG and project memory
 7. Advanced agent experience

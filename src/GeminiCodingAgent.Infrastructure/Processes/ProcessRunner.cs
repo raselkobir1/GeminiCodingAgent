@@ -9,7 +9,7 @@ namespace GeminiCodingAgent.Infrastructure.Processes;
 /// Runs programs without a shell (spec §6.4.2): arguments one by one, secret-looking environment
 /// variables removed, output capped, and the whole process tree killed on timeout or cancellation.
 /// </summary>
-internal sealed class ProcessRunner : IProcessRunner
+internal sealed partial class ProcessRunner : IProcessRunner
 {
     public const int MaxOutputChars = 1_048_576;
 
@@ -17,7 +17,15 @@ internal sealed class ProcessRunner : IProcessRunner
 
     public async Task<ProcessResult> RunAsync(ProcessSpec spec, CancellationToken cancellationToken)
     {
-        var info = new ProcessStartInfo(spec.Executable)
+        var executable = ResolveExecutable(spec.Executable, Environment.GetEnvironmentVariable("PATH"), OperatingSystem.IsWindows(), File.Exists)
+            ?? throw new ProcessStartException($"'{spec.Executable}' was not found on the PATH.");
+        if (IsBatchFile(executable) && spec.Arguments.FirstOrDefault(a => !SafeBatchArgument().IsMatch(a)) is { } unsafeArgument)
+        {
+            // cmd.exe re-parses the arguments of .cmd/.bat files, so only plain values are allowed there.
+            throw new ArgumentException($"The argument '{unsafeArgument}' cannot be passed safely to '{executable}'.", nameof(spec));
+        }
+
+        var info = new ProcessStartInfo(executable)
         {
             WorkingDirectory = spec.WorkingDirectory,
             UseShellExecute = false,
@@ -89,6 +97,39 @@ internal sealed class ProcessRunner : IProcessRunner
             timedOut,
             stopwatch.ElapsedMilliseconds);
     }
+
+    /// <summary>
+    /// Finds the program to start. On Windows a name without extension is looked up on PATH as .exe, then
+    /// .cmd and .bat (for example npm → npm.cmd), because starting a process without a shell only finds .exe
+    /// files. Elsewhere the name is used as is and the operating system searches PATH. Returns null when not found.
+    /// </summary>
+    internal static string? ResolveExecutable(string name, string? path, bool windows, Func<string, bool> fileExists)
+    {
+        if (!windows || Path.IsPathRooted(name) || Path.HasExtension(name))
+        {
+            return name;
+        }
+
+        foreach (var folder in (path ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            foreach (var extension in (string[])[".exe", ".cmd", ".bat"])
+            {
+                var candidate = Path.Combine(folder.Trim('"'), name + extension);
+                if (fileExists(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsBatchFile(string executable) =>
+        executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || executable.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z0-9_.=/:\-]+$")]
+    private static partial System.Text.RegularExpressions.Regex SafeBatchArgument();
 
     /// <summary>Removes variables whose name looks like a secret (API keys, tokens, passwords).</summary>
     internal static void ScrubEnvironment(IDictionary<string, string?> environment)

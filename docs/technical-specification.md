@@ -1057,6 +1057,17 @@ Build incrementally. One phase per GitHub milestone; each phase merges through p
 
 **Deliverable:** The AI modifies code and verifies it by building and testing.
 
+**Status:** implemented on branch `phase-4/build-test` (195 backend unit tests, 33 integration tests, including a real `dotnet build` → fix → build loop; 29 frontend tests). Decisions made while building:
+- The eight command tools are `dotnet_build`, `dotnet_test`, `dotnet_restore`, `dotnet_format`, `npm_ci`, `npm_install`, `npm_build`, `npm_test`. The only values the model can supply are: a project, solution or folder inside the workspace (checked by PathGuard; it must exist and can never start with `-`), `Debug`/`Release`, a few flags, and a test filter limited to `A-Z a-z 0-9 space . _ = ~ ! & | ( ) , : * < > /` that cannot start with `-`.
+- npm tools take an optional `path` (a folder with `package.json`) instead of no arguments, so front-ends in subfolders can be built. This is the working directory; it is never an argument.
+- On Windows the program is found on `PATH` as `.exe`, `.cmd` or `.bat` (`npm` → `npm.cmd`). Because `cmd.exe` parses the arguments of `.cmd` files again, any argument passed to one may contain only `A-Z a-z 0-9 _ . = / : \ -`. The npm arguments are fixed, so this always holds.
+- Commands run with `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `DOTNET_NOLOGO=1`, `DOTNET_CLI_UI_LANGUAGE=en`, `MSBUILDDISABLENODEREUSE=1` (no MSBuild nodes left running after a cancel), `MSBUILDTERMINALLOGGER=off`, `NO_COLOR=1`; npm with `CI=true` and fund/audit/update notices off.
+- The command result starts with a summary (exit code, error and warning counts with each distinct error, test counts and failed test names), followed by the output. Because the summary comes first, it survives the head + tail truncation. Paths are shown relative to the workspace. A non-zero exit code or a timeout marks the result as failed, but the output still goes to the model.
+- The approval for a command shows the §13.4 warning and the combined diff of the files the run has changed so far.
+- `Agent:CommandTimeoutMinutes` defaults to 5. `Agent:MaxActiveMinutes` was raised from 15 to 30 because builds and tests now count as working time.
+- The system prompt asks the agent to build after changing code, fix errors, run the relevant tests, and report the verification results honestly.
+- Container-isolated execution remains future work (§13.4).
+
 ## Phase 5 — MCP
 - MCP C# SDK; `GeminiCodingAgent.McpServer` (stdio) exposing the canonical tools.
 - `McpToolProvider` in the backend.

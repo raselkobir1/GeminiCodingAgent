@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddSingleton<SystemPromptProvider>();
         services.AddScoped<IToolProvider, WorkspaceToolProvider>();
         services.AddScoped<IToolProvider, GitToolProvider>();
+        services.AddScoped<IToolProvider, CommandToolProvider>();
         services.AddScoped<ToolRegistry>();
         services.AddScoped<FileEditService>();
         services.AddScoped<ToolPolicyManager>();

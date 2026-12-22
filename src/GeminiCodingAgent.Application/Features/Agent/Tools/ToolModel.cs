@@ -36,13 +36,20 @@ public sealed record ToolExecutionContext(Guid UserId, Guid WorkspaceId, Guid Ru
 public sealed record ToolInvocation(string CallId, string Name, JsonObject Arguments);
 
 /// <summary>
-/// A successful tool result. <see cref="Output"/> goes to the model (truncated if long);
+/// The result of a tool that ran. <see cref="Output"/> goes to the model (truncated if long);
 /// <see cref="Data"/> is extra detail for the UI (for example a diff).
 /// </summary>
-public sealed record ToolResult(string Output, JsonObject? Data = null);
+public sealed record ToolResult(string Output, JsonObject? Data = null)
+{
+    /// <summary>The tool ran but reported failure (for example a build with errors). The output still goes to the model.</summary>
+    public bool IsFailure { get; init; }
 
-/// <summary>What the user is asked to approve.</summary>
-public sealed record ToolPreview(string Summary, string? Diff);
+    /// <summary>A short line for the audit log (for example the exit code).</summary>
+    public string? LogMessage { get; init; }
+}
+
+/// <summary>What the user is asked to approve. <see cref="Warning"/> is shown prominently (spec §13.4).</summary>
+public sealed record ToolPreview(string Summary, string? Diff, string? Warning = null);
 
 /// <summary>A tool failure the model should see and can react to (for example "old_text not found").</summary>
 public sealed class ToolException(string message) : Exception(message);

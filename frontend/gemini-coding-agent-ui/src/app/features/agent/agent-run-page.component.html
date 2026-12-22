@@ -41,6 +41,9 @@
               @if (step.outcome !== 'succeeded') {
                 <span class="outcome">{{ step.outcome }}</span>
               }
+              @if (commandSummary(step.data); as summary) {
+                <span class="command-summary">{{ summary }}</span>
+              }
             </summary>
             @if (stepData(step, 'diff'); as diff) {
               <app-diff-view [diff]="diff" />
@@ -51,6 +54,14 @@
         @case ('approval-requested') {
           <section class="approval" [class.pending]="isPending(step)">
             <h3>{{ step.text }}</h3>
+            @if (stepData(step, 'warning'); as warning) {
+              <p class="warning" role="note">⚠ {{ warning }}</p>
+              @if (stepData(step, 'preview')) {
+                <p class="note">Changes made by this run so far:</p>
+              } @else {
+                <p class="note">This run has not changed any files.</p>
+              }
+            }
             @if (stepData(step, 'preview'); as preview) {
               <app-diff-view [diff]="preview" />
             }
