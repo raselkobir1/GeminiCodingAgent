@@ -74,4 +74,19 @@ public sealed class GeminiTurnAccumulatorTests
         Assert.Throws<AIProviderException>(() =>
             acc.Add(Chunk("""{"promptFeedback":{"blockReason":"SAFETY"}}""")));
     }
+
+    [Fact]
+    public void Collects_function_calls_and_keeps_them_in_the_turn()
+    {
+        var accumulator = new GeminiTurnAccumulator();
+        accumulator.Add(Chunk("""{"candidates":[{"content":{"role":"model","parts":[{"text":"Let me look."}]}}]}"""));
+        accumulator.Add(Chunk("""{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"x1","name":"read_file","args":{"path":"a.cs"}},"thoughtSignature":"s1"}]},"finishReason":"STOP"}]}"""));
+
+        var response = accumulator.Build("m");
+
+        var call = Assert.Single(response.FunctionCalls);
+        Assert.Equal(("x1", "read_file", """{"path":"a.cs"}"""), (call.Id, call.Name, call.ArgumentsJson));
+        Assert.Equal("Let me look.", response.Text);
+        Assert.Contains("\"thoughtSignature\":\"s1\"", response.ProviderPayload, StringComparison.Ordinal);
+    }
 }

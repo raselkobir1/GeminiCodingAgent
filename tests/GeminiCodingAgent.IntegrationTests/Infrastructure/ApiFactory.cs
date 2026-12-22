@@ -6,14 +6,25 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace GeminiCodingAgent.IntegrationTests.Infrastructure;
 
-/// <summary>Runs the real API against a fresh database, with the offline fake AI provider.</summary>
-public sealed class ApiFactory(PostgresContainerFixture postgres) : WebApplicationFactory<Program>
+/// <summary>
+/// Runs the real API against a fresh database, with the offline fake AI provider. Pass another factory's
+/// database and data folder to simulate restarting the API.
+/// </summary>
+public sealed class ApiFactory(PostgresContainerFixture postgres, string? database = null, string? dataRoot = null)
+    : WebApplicationFactory<Program>
 {
     public const string Username = "tester";
     public const string Password = "integration-test-password";
 
-    private readonly string _database = "test_" + Guid.NewGuid().ToString("N");
-    private readonly string _dataRoot = Path.Combine(Path.GetTempPath(), "gca-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _database = database ?? "test_" + Guid.NewGuid().ToString("N");
+    private readonly string _dataRoot = dataRoot ?? Path.Combine(Path.GetTempPath(), "gca-tests", Guid.NewGuid().ToString("N"));
+
+    public string Database => _database;
+
+    public string DataRoot => _dataRoot;
+
+    /// <summary>Keep the data folder on dispose (another factory continues with it).</summary>
+    public bool KeepDataRoot { get; set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -42,7 +53,7 @@ public sealed class ApiFactory(PostgresContainerFixture postgres) : WebApplicati
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        if (Directory.Exists(_dataRoot))
+        if (!KeepDataRoot && Directory.Exists(_dataRoot))
         {
             Directory.Delete(_dataRoot, recursive: true);
         }

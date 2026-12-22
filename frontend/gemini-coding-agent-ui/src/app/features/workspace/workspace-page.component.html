@@ -16,6 +16,10 @@
         <h1>{{ w.name }}</h1>
         <code class="root">{{ w.rootPath }}</code>
       </div>
+      <nav class="tabs">
+        <button [class.active]="activeTab() === 'files'" (click)="selectTab('files')">Files</button>
+        <button [class.active]="activeTab() === 'agent'" (click)="selectTab('agent')">Agent</button>
+      </nav>
       <div class="header-actions">
         <button class="secondary" (click)="startEdit()">Settings</button>
         <button class="secondary danger" (click)="remove()">Remove</button>
@@ -23,75 +27,79 @@
     }
   </header>
 
-  <div class="body">
-    <section class="side">
-      <form class="search" (ngSubmit)="search()">
-        <input name="query" type="search" [(ngModel)]="query" placeholder="Search code" />
-        <div class="options">
-          <label><input type="checkbox" name="regex" [(ngModel)]="regex" /> Regex</label>
-          <label><input type="checkbox" name="case" [(ngModel)]="caseSensitive" /> Match case</label>
-          <input name="glob" class="glob" [(ngModel)]="glob" placeholder="Files, e.g. *.cs" />
-        </div>
-      </form>
-
-      @if (searchError()) {
-        <p class="error small">{{ searchError() }}</p>
-      }
-
-      @if (results(); as r) {
-        <div class="results">
-          <div class="summary">
-            {{ r.matches.length }} match{{ r.matches.length === 1 ? '' : 'es' }} in {{ r.filesSearched }} files
-            @if (r.truncated) {
-              <span>(limit reached)</span>
-            }
-            @if (r.timedOut) {
-              <span>(timed out)</span>
-            }
-            <button class="link" (click)="results.set(null)">Show files</button>
+  @if (activeTab() === 'agent') {
+    <app-agent-panel class="agent" [workspaceId]="w.id" />
+  } @else {
+    <div class="body">
+      <section class="side">
+        <form class="search" (ngSubmit)="search()">
+          <input name="query" type="search" [(ngModel)]="query" placeholder="Search code" />
+          <div class="options">
+            <label><input type="checkbox" name="regex" [(ngModel)]="regex" /> Regex</label>
+            <label><input type="checkbox" name="case" [(ngModel)]="caseSensitive" /> Match case</label>
+            <input name="glob" class="glob" [(ngModel)]="glob" placeholder="Files, e.g. *.cs" />
           </div>
-          @for (m of r.matches; track $index) {
-            <button class="match" (click)="openFile(m.path, m.line)">
-              <span class="where">{{ m.path }}:{{ m.line }}</span>
-              <span class="text">{{ m.text }}</span>
-            </button>
-          }
-        </div>
-      } @else {
-        <app-file-tree
-          class="tree"
-          [items]="tree()"
-          [selected]="file()?.path ?? null"
-          (toggle)="toggle($event)"
-          (open)="openFile($event.path)"
-        />
-      }
-      @if (searching()) {
-        <p class="muted small">Searching…</p>
-      }
-    </section>
+        </form>
 
-    <section class="viewer">
-      @if (fileError()) {
-        <p class="error">{{ fileError() }}</p>
-      }
-      @if (file(); as f) {
-        <div class="file-header">
-          <code>{{ f.path }}</code>
-          <span class="muted">{{ f.totalLines }} lines · {{ (f.sizeBytes / 1024).toFixed(1) }} KB</span>
-        </div>
-        <div class="code">
-          <pre class="gutter">@for (n of lineNumbers(); track n) {<span [id]="'line-' + n">{{ n }}</span>
+        @if (searchError()) {
+          <p class="error small">{{ searchError() }}</p>
+        }
+
+        @if (results(); as r) {
+          <div class="results">
+            <div class="summary">
+              {{ r.matches.length }} match{{ r.matches.length === 1 ? '' : 'es' }} in {{ r.filesSearched }} files
+              @if (r.truncated) {
+                <span>(limit reached)</span>
+              }
+              @if (r.timedOut) {
+                <span>(timed out)</span>
+              }
+              <button class="link" (click)="results.set(null)">Show files</button>
+            </div>
+            @for (m of r.matches; track $index) {
+              <button class="match" (click)="openFile(m.path, m.line)">
+                <span class="where">{{ m.path }}:{{ m.line }}</span>
+                <span class="text">{{ m.text }}</span>
+              </button>
+            }
+          </div>
+        } @else {
+          <app-file-tree
+            class="tree"
+            [items]="tree()"
+            [selected]="file()?.path ?? null"
+            (toggle)="toggle($event)"
+            (open)="openFile($event.path)"
+          />
+        }
+        @if (searching()) {
+          <p class="muted small">Searching…</p>
+        }
+      </section>
+
+      <section class="viewer">
+        @if (fileError()) {
+          <p class="error">{{ fileError() }}</p>
+        }
+        @if (file(); as f) {
+          <div class="file-header">
+            <code>{{ f.path }}</code>
+            <span class="muted">{{ f.totalLines }} lines · {{ (f.sizeBytes / 1024).toFixed(1) }} KB</span>
+          </div>
+          <div class="code">
+            <pre class="gutter">@for (n of lineNumbers(); track n) {<span [id]="'line-' + n">{{ n }}</span>
 }</pre>
-          <pre class="content"><code class="hljs" [innerHTML]="highlighted()"></code></pre>
-        </div>
-      } @else if (loadingFile()) {
-        <p class="muted">Loading…</p>
-      } @else if (!fileError()) {
-        <p class="muted placeholder">Pick a file to view it. Files are read-only here; secrets and build folders are hidden.</p>
-      }
-    </section>
-  </div>
+            <pre class="content"><code class="hljs" [innerHTML]="highlighted()"></code></pre>
+          </div>
+        } @else if (loadingFile()) {
+          <p class="muted">Loading…</p>
+        } @else if (!fileError()) {
+          <p class="muted placeholder">Pick a file to view it. Files are read-only here; secrets and build folders are hidden.</p>
+        }
+      </section>
+    </div>
+  }
 } @else if (!pageError()) {
   <p class="muted placeholder">Loading workspace…</p>
 }

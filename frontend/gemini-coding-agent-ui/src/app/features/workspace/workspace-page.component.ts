@@ -5,6 +5,7 @@ import { WorkspaceApiService } from '../../core/api/workspace-api.service';
 import { FileContentDto, TreeNodeDto, WorkspaceDto, WorkspaceSearchResultDto, errorMessage } from '../../core/api/models';
 import { WorkspaceStore } from '../../core/state/workspace.store';
 import { highlightFile } from '../../shared/markdown/render-markdown';
+import { AgentPanelComponent } from '../agent/agent-panel.component';
 import { FileTreeComponent, TreeItem } from './file-tree.component';
 
 function toItems(nodes: TreeNodeDto[]): TreeItem[] {
@@ -22,7 +23,7 @@ function toItems(nodes: TreeNodeDto[]): TreeItem[] {
 /** Browse, view and search one workspace (read-only). */
 @Component({
   selector: 'app-workspace-page',
-  imports: [FormsModule, FileTreeComponent],
+  imports: [FormsModule, FileTreeComponent, AgentPanelComponent],
   templateUrl: './workspace-page.component.html',
   styleUrl: './workspace-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +34,10 @@ export class WorkspacePageComponent {
   private readonly router = inject(Router);
 
   readonly id = input.required<string>();
+  /** Query parameter ?tab=agent opens the agent tab. */
+  readonly tab = input<string | undefined>();
+
+  protected readonly activeTab = signal<'files' | 'agent'>('files');
 
   protected readonly workspace = signal<WorkspaceDto | null>(null);
   protected readonly tree = signal<TreeItem[]>([]);
@@ -63,6 +68,7 @@ export class WorkspacePageComponent {
   });
 
   constructor() {
+    effect(() => this.activeTab.set(this.tab() === 'agent' ? 'agent' : 'files'));
     effect(() => {
       const id = this.id();
       untracked(() => void this.load(id));
@@ -144,6 +150,11 @@ export class WorkspacePageComponent {
     } finally {
       this.searching.set(false);
     }
+  }
+
+  protected selectTab(tab: 'files' | 'agent'): void {
+    this.activeTab.set(tab);
+    void this.router.navigate([], { queryParams: { tab: tab === 'agent' ? 'agent' : null }, replaceUrl: true });
   }
 
   protected startEdit(): void {

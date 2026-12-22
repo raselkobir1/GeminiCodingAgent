@@ -1035,6 +1035,20 @@ Build incrementally. One phase per GitHub milestone; each phase merges through p
 
 **Deliverable:** The AI proposes and applies code changes with approval and undo.
 
+**Status:** implemented on branch `phase-3/agent-tools` (169 backend unit tests, 30 integration tests including scenarios 3, 5 and 6, 27 frontend tests). Decisions made while building:
+- *Events:* saved steps are sent as one SSE event type, `step` (its `kind` is `task`, `model-turn`, `tool-result`, `approval-requested`, `approval-decided` or `status`); the event ID is the step's sequence number. Live model text is `text-delta` (no ID, not saved). `done` ends the stream when the run waits for approval or finishes; the client reconnects after acting.
+- *Tool output limit* is counted in characters (`Agent:ToolResultMaxChars`, default 20,000), head 60% + tail 40%.
+- *Agent history:* a run's context is its own steps; older-turn summarisation is not needed yet because the token, iteration and cost limits stop long runs first. It comes with Phase 6 memory.
+- Tool call IDs are the app's own (`{step}-{index}`); Gemini's call ID, when present, is sent back in `functionResponse.id`.
+- Tools whose policy is `Deny` are not offered to the model at all; if it calls one anyway, the call is blocked.
+- If a write cannot work (blocked path, `old_text` not found, wrong hash), the model gets the error immediately; the user is not asked to approve a call that would fail.
+- An approved call is marked as started before it runs. After a restart, a started call without a result is reported to the model as `Interrupted` and never repeated. Read-only calls in flight during a crash are simply run again.
+- git tools run with `--no-pager -c core.fsmonitor=false`, `diff --no-ext-diff --no-textconv`, `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, and their output drops secret and excluded paths.
+- Child processes get the parent environment minus variables whose names contain KEY, SECRET, TOKEN, PASSWORD, PASSWD, CREDENTIAL or CONNECTIONSTRING, or start with GEMINI.
+- Only UTF-8 files (with or without BOM) can be edited; UTF-16 and invalid UTF-8 files are refused rather than risk corrupting them.
+- Undo deletes files the run created but leaves any folders it created.
+- Agent runs are started from a workspace and are not linked to a chat conversation yet.
+
 ## Phase 4 — Command Execution and Verification
 - Cross-platform process runner, command specs, approval warnings (§13.4).
 - `dotnet build/test/restore/format`, npm commands.

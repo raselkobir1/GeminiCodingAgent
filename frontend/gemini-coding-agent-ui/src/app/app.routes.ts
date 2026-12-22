@@ -25,6 +25,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/workspace/workspace-page.component').then((m) => m.WorkspacePageComponent),
       },
+      {
+        path: 'workspaces/:id/runs/:runId',
+        loadComponent: () =>
+          import('./features/agent/agent-run-page.component').then((m) => m.AgentRunPageComponent),
+      },
       { path: '', pathMatch: 'full', redirectTo: 'chat' },
     ],
   },

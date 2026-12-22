@@ -18,6 +18,7 @@ internal sealed class AIUsageRecordConfiguration : IEntityTypeConfiguration<AIUs
 
         // Usage is kept for cost tracking when a conversation is deleted.
         builder.HasOne<Conversation>().WithMany().HasForeignKey(r => r.ConversationId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<AgentRun>().WithMany().HasForeignKey(r => r.AgentRunId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(r => new { r.UserId, r.CreatedAt });
     }
 }

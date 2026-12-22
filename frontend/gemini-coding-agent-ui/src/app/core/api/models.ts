@@ -112,3 +112,103 @@ export function problemMessage(problem: ProblemDetails | null | undefined, fallb
   const fieldErrors = problem.errors ? Object.values(problem.errors).flat() : [];
   return fieldErrors.length > 0 ? fieldErrors.join(' ') : (problem.title ?? fallback);
 }
+
+export type AgentRunStatus =
+  | 'queued'
+  | 'running'
+  | 'awaiting-approval'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'timed-out';
+
+export const FINISHED_STATUSES: readonly AgentRunStatus[] = ['completed', 'failed', 'cancelled', 'timed-out'];
+
+export interface AgentRunDto {
+  id: string;
+  workspaceId: string;
+  task: string;
+  model: string;
+  status: AgentRunStatus;
+  iterations: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+  error: string | null;
+  changeSetId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export type AgentStepKind = 'task' | 'model-turn' | 'tool-result' | 'approval-requested' | 'approval-decided' | 'status';
+
+export interface AgentStepDto {
+  sequence: number;
+  kind: AgentStepKind;
+  text: string | null;
+  toolCallId: string | null;
+  toolName: string | null;
+  outcome: 'succeeded' | 'failed' | 'blocked' | 'rejected' | 'interrupted' | null;
+  // Kind-specific details (calls, arguments, diff, approval id, status).
+  data: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ApprovalDto {
+  id: string;
+  runId: string;
+  toolName: string;
+  summary: string;
+  preview: string | null;
+  arguments: Record<string, unknown>;
+  status: 'pending' | 'approved' | 'rejected' | 'expired';
+  reason: string | null;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+}
+
+export interface PendingApprovalDto {
+  approval: ApprovalDto;
+  workspaceId: string;
+  task: string;
+}
+
+export interface FileChangeDto {
+  path: string;
+  operation: 'create' | 'edit' | 'overwrite';
+  reverted: boolean;
+  state: 'applied' | 'modified-since' | 'missing' | 'reverted' | 'unavailable';
+  diff: string | null;
+  added: number;
+  removed: number;
+}
+
+export interface ChangeSetDto {
+  id: string;
+  runId: string;
+  workspaceId: string;
+  status: 'applied' | 'reverted' | 'partially-reverted';
+  createdAt: string;
+  revertedAt: string | null;
+  files: FileChangeDto[];
+}
+
+export interface RevertResultDto {
+  changeSet: ChangeSetDto;
+  reverted: string[];
+  conflicts: { path: string; reason: string }[];
+}
+
+export interface ToolPolicyDto {
+  toolName: string;
+  description: string;
+  risk: 'read' | 'write' | 'overwrite' | 'execute';
+  defaultPolicy: ToolPolicyValue;
+  userPolicy: ToolPolicyValue | null;
+  workspacePolicy: ToolPolicyValue | null;
+  effectivePolicy: ToolPolicyValue;
+}
+
+export type ToolPolicyValue = 'allow' | 'require-approval' | 'deny';

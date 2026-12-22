@@ -1,7 +1,7 @@
 namespace GeminiCodingAgent.Application.Common;
 
 /// <summary>Base type for expected errors that map to an HTTP problem response.</summary>
-public abstract class AppException(string message) : Exception(message);
+public abstract class AppException(string message, Exception? inner = null) : Exception(message, inner);
 
 public sealed class NotFoundException(string resource) : AppException($"{resource} was not found.");
 
@@ -14,7 +14,7 @@ public sealed class RequestValidationException(IReadOnlyDictionary<string, strin
         new(new Dictionary<string, string[]> { [field] = [error] });
 }
 
-public sealed class ConflictException(string message) : AppException(message);
+public sealed class ConflictException(string message, Exception? inner = null) : AppException(message, inner);
 
 public sealed class AuthenticationFailedException() : AppException("Invalid username or password.");
 

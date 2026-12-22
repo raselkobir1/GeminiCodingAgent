@@ -95,12 +95,24 @@ internal sealed class GeminiTurnAccumulator
             ["parts"] = new JsonArray([.. _parts.Select(p => (JsonNode)p.DeepClone())]),
         };
 
+        var calls = _parts
+            .Select(p => p["functionCall"])
+            .OfType<JsonObject>()
+            .Select(c => new AIFunctionCall(
+                (string?)c["id"],
+                (string?)c["name"] ?? string.Empty,
+                c["args"]?.ToJsonString() ?? "{}"))
+            .ToList();
+
         return new AIResponse(
             _visibleText.ToString(),
             _parts.Count > 0 ? turn.ToJsonString() : null,
             FinishReason,
             ParseUsage(_usage),
-            requestedModel);
+            requestedModel)
+        {
+            FunctionCalls = calls,
+        };
     }
 
     /// <summary>A part with only a "text" field (no signature, not a thought) can be merged.</summary>

@@ -27,4 +27,14 @@ public interface IFileSystem
     IReadOnlyList<FileSystemEntry> GetEntries(string directory);
 
     Stream OpenRead(string path);
+
+    Task<byte[]> ReadAllBytesAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes a file atomically: the content goes to a temporary file in the same folder, which then
+    /// replaces the target. Missing parent folders are created.
+    /// </summary>
+    Task WriteAtomicAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
+
+    void DeleteFile(string path);
 }
