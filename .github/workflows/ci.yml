@@ -28,7 +28,7 @@ jobs:
         # A fixed macOS image: jobs on "macos-latest" waited 15 minutes and were cancelled without a runner.
         os: [windows-latest, macos-15, ubuntu-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -63,7 +63,7 @@ jobs:
       run:
         working-directory: frontend/gemini-coding-agent-ui
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
