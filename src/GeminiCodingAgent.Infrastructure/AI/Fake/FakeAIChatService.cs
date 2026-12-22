@@ -29,13 +29,16 @@ internal sealed class FakeAIChatService : IAIChatService
     public async IAsyncEnumerable<AIStreamChunk> StreamResponseAsync(
         AIRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var lastUser = request.Messages.LastOrDefault(m => m.Role == AIRole.User)?.Text ?? string.Empty;
+        var lastUserMessage = request.Messages.LastOrDefault(m => m.Role == AIRole.User);
+        var lastUser = lastUserMessage?.Text ?? string.Empty;
+        var files = lastUserMessage?.Attachments ?? [];
         if (lastUser.Contains(ErrorTrigger, StringComparison.Ordinal))
         {
             throw new AIProviderException("Fake provider error (requested by the test message).", 500);
         }
 
-        var answer = $"Fake answer ({request.Messages.Count} message(s) in context): {lastUser}";
+        var fileInfo = files.Count == 0 ? string.Empty : $", files: {string.Join(", ", files.Select(f => f.FileName))}";
+        var answer = $"Fake answer ({request.Messages.Count} message(s) in context{fileInfo}): {lastUser}";
         var words = answer.Split(' ');
         for (var i = 0; i < words.Length; i++)
         {

@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using GeminiCodingAgent.Application.Common;
+using GeminiCodingAgent.Application.Features.Attachments;
 using GeminiCodingAgent.Application.Interfaces.AI;
+using GeminiCodingAgent.Application.Interfaces.FileSystem;
 using GeminiCodingAgent.Application.Interfaces.Persistence;
 using GeminiCodingAgent.Application.Options;
 using GeminiCodingAgent.Domain.Entities;
@@ -19,15 +21,19 @@ public sealed partial class ChatManager(
     IConversationRepository conversations,
     IMessageRepository messages,
     IAIUsageRepository usageRecords,
+    IAttachmentRepository attachments,
+    IAttachmentStorage attachmentStorage,
     IUnitOfWork unitOfWork,
     IAIChatService ai,
     IOptions<AIOptions> aiOptions,
     IOptions<ChatOptions> chatOptions,
+    IOptions<AttachmentOptions> attachmentOptions,
     TimeProvider time,
     ILogger<ChatManager> logger)
 {
     private readonly AIOptions _ai = aiOptions.Value;
     private readonly ChatOptions _chat = chatOptions.Value;
+    private readonly AttachmentOptions _attachments = attachmentOptions.Value;
 
     /// <summary>
     /// Validates the request, saves the user message and builds the AI request.
@@ -47,20 +53,50 @@ public sealed partial class ChatManager(
                 nameof(request.Content), $"The message can be at most {_chat.MaxMessageChars} characters.");
         }
 
+        var attachmentIds = request.AttachmentIds?.Distinct().ToList() ?? [];
+        if (attachmentIds.Count > _attachments.MaxFilesPerMessage)
+        {
+            throw RequestValidationException.For(
+                nameof(request.AttachmentIds), $"At most {_attachments.MaxFilesPerMessage} files can be attached to one message.");
+        }
+
         var conversation = await conversations.GetForUserAsync(conversationId, userId, ct)
             ?? throw new NotFoundException("Conversation");
 
+        var newAttachments = attachmentIds.Count == 0 ? [] : await attachments.GetUnsentForUserAsync(userId, attachmentIds, ct);
+        if (newAttachments.Count != attachmentIds.Count)
+        {
+            throw RequestValidationException.For(
+                nameof(request.AttachmentIds), "One or more attachments were not found or were already sent.");
+        }
+
         var history = await messages.GetRecentAsync(conversationId, _chat.MaxHistoryMessages, ct);
+        var historyAttachments = (await attachments.GetForMessagesAsync([.. history.Select(m => m.Id)], ct))
+            .GroupBy(a => a.MessageId!.Value)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<MessageAttachment>)[.. g]);
 
         var now = time.GetUtcNow().UtcDateTime;
         var userMessage = new Message(conversationId, MessageRole.User, content, now);
         messages.Add(userMessage);
+        foreach (var attachment in newAttachments)
+        {
+            attachment.AttachTo(userMessage.Id);
+        }
+
         conversation.ApplyAutoTitle(content);
         conversation.Touch(now);
         await unitOfWork.SaveChangesAsync(ct);
 
-        var aiMessages = BuildHistory(history, _chat.MaxHistoryChars);
-        aiMessages.Add(new AIMessage(AIRole.User, content));
+        var selected = SelectHistory(history, historyAttachments, _chat.MaxHistoryChars);
+        var aiMessages = new List<AIMessage>(selected.Count + 1);
+        foreach (var message in selected)
+        {
+            aiMessages.Add(await ToAIMessageAsync(message, historyAttachments.GetValueOrDefault(message.Id) ?? [], ct));
+        }
+
+        // Keep the order the user attached them in.
+        var ordered = attachmentIds.Select(id => newAttachments.First(a => a.Id == id)).ToList();
+        aiMessages.Add(await ToAIMessageAsync(userMessage, ordered, ct));
 
         var aiRequest = new AIRequest(_ai.Models.Default, _chat.SystemInstruction, aiMessages, _ai.MaxResponseTokens);
         return new ChatTurn(conversation, userMessage, aiRequest);
@@ -189,13 +225,21 @@ public sealed partial class ChatManager(
             assistant.Id, status.ToString().ToLowerInvariant(), completed?.FinishReason);
     }
 
+    /// <summary>Converts stored messages to AI messages (without attachments), keeping the newest that fit in the budget.</summary>
+    internal static List<AIMessage> BuildHistory(IReadOnlyList<Message> history, int maxChars) =>
+        [.. SelectHistory(history, new Dictionary<Guid, IReadOnlyList<MessageAttachment>>(), maxChars)
+            .Select(m => m.Role == MessageRole.User
+                ? new AIMessage(AIRole.User, m.Content)
+                : new AIMessage(AIRole.Model, m.Content, m.ProviderPayload))];
+
     /// <summary>
-    /// Converts stored messages to AI messages, keeping the newest ones that fit in the character budget.
+    /// Picks the newest messages that fit in the character budget (attachments included).
     /// Failed or empty assistant messages are skipped, and the result always starts with a user turn.
     /// </summary>
-    internal static List<AIMessage> BuildHistory(IReadOnlyList<Message> history, int maxChars)
+    internal static List<Message> SelectHistory(
+        IReadOnlyList<Message> history, IReadOnlyDictionary<Guid, IReadOnlyList<MessageAttachment>> attachmentsByMessage, int maxChars)
     {
-        var selected = new List<AIMessage>();
+        var selected = new List<Message>();
         var used = 0;
         for (var i = history.Count - 1; i >= 0; i--)
         {
@@ -205,25 +249,43 @@ public sealed partial class ChatManager(
                 continue;
             }
 
-            var size = Math.Max(m.Content.Length, m.ProviderPayload?.Length ?? 0);
+            var size = Math.Max(m.Content.Length, m.ProviderPayload?.Length ?? 0)
+                + (attachmentsByMessage.GetValueOrDefault(m.Id)?.Sum(AttachmentManager.EstimateChars) ?? 0);
             if (used + size > maxChars)
             {
                 break;
             }
 
             used += size;
-            selected.Add(m.Role == MessageRole.User
-                ? new AIMessage(AIRole.User, m.Content)
-                : new AIMessage(AIRole.Model, m.Content, m.ProviderPayload));
+            selected.Add(m);
         }
 
         selected.Reverse();
-        while (selected.Count > 0 && selected[0].Role != AIRole.User)
+        while (selected.Count > 0 && selected[0].Role != MessageRole.User)
         {
             selected.RemoveAt(0);
         }
 
         return selected;
+    }
+
+    private async Task<AIMessage> ToAIMessageAsync(Message message, IReadOnlyList<MessageAttachment> files, CancellationToken ct)
+    {
+        if (message.Role == MessageRole.Assistant)
+        {
+            return new AIMessage(AIRole.Model, message.Content, message.ProviderPayload);
+        }
+
+        var aiAttachments = new List<AIAttachment>(files.Count);
+        foreach (var file in files)
+        {
+            var bytes = await attachmentStorage.ReadAsync(file.StoragePath, ct);
+            aiAttachments.Add(file.Kind == AttachmentKind.Text
+                ? new AIAttachment(file.FileName, file.ContentType, AttachmentManager.DecodeText(bytes), null)
+                : new AIAttachment(file.FileName, file.ContentType, null, bytes));
+        }
+
+        return new AIMessage(AIRole.User, message.Content) { Attachments = aiAttachments };
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "AI provider failed for conversation {ConversationId} (status {StatusCode})")]

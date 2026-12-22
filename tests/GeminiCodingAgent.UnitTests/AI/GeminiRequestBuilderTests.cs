@@ -55,4 +55,25 @@ public sealed class GeminiRequestBuilderTests
 
         Assert.Equal("Plain", (string?)body["contents"]!.AsArray()[1]!["parts"]![0]!["text"]);
     }
+
+    [Fact]
+    public void Sends_attachments_before_the_message_text()
+    {
+        var message = new AIMessage(AIRole.User, "What is in these?")
+        {
+            Attachments =
+            [
+                new AIAttachment("notes.md", "text/plain", "# Notes", null),
+                new AIAttachment("screen.png", "image/png", null, [1, 2, 3]),
+            ],
+        };
+
+        var parts = GeminiRequestBuilder.Build(new AIRequest("m", null, [message]))["contents"]!.AsArray()[0]!["parts"]!.AsArray();
+
+        Assert.Equal(3, parts.Count);
+        Assert.Contains("<attached_file name=\"notes.md\">", (string?)parts[0]!["text"], StringComparison.Ordinal);
+        Assert.Equal("image/png", (string?)parts[1]!["inlineData"]!["mimeType"]);
+        Assert.Equal("AQID", (string?)parts[1]!["inlineData"]!["data"]);
+        Assert.Equal("What is in these?", (string?)parts[2]!["text"]);
+    }
 }

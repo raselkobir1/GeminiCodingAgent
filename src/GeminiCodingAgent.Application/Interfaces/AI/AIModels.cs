@@ -6,11 +6,17 @@ public enum AIRole
     Model,
 }
 
+/// <summary>A file sent with a user turn: text files as <see cref="Text"/>, images and PDFs as <see cref="Data"/>.</summary>
+public sealed record AIAttachment(string FileName, string MimeType, string? Text, byte[]? Data);
+
 /// <summary>
 /// One provider-neutral conversation turn. <see cref="ProviderPayload"/> is the provider's raw turn,
 /// sent back unchanged when present (needed for thought signatures).
 /// </summary>
-public sealed record AIMessage(AIRole Role, string Text, string? ProviderPayload = null);
+public sealed record AIMessage(AIRole Role, string Text, string? ProviderPayload = null)
+{
+    public IReadOnlyList<AIAttachment> Attachments { get; init; } = [];
+}
 
 public sealed record AIRequest(
     string Model,

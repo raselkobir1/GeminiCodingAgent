@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using GeminiCodingAgent.Application.Common;
 using GeminiCodingAgent.Application.Features.Chat;
 using GeminiCodingAgent.Application.Interfaces.AI;
+using GeminiCodingAgent.Application.Interfaces.FileSystem;
 using GeminiCodingAgent.Application.Interfaces.Persistence;
 using GeminiCodingAgent.Application.Options;
 using GeminiCodingAgent.Domain.Entities;
@@ -20,6 +21,8 @@ public sealed class ChatManagerTests
     private readonly IConversationRepository _conversations = Substitute.For<IConversationRepository>();
     private readonly IMessageRepository _messages = Substitute.For<IMessageRepository>();
     private readonly IAIUsageRepository _usage = Substitute.For<IAIUsageRepository>();
+    private readonly IAttachmentRepository _attachments = Substitute.For<IAttachmentRepository>();
+    private readonly IAttachmentStorage _storage = Substitute.For<IAttachmentStorage>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IAIChatService _ai = Substitute.For<IAIChatService>();
     private readonly Conversation _conversation = new(UserId, null, Now);
@@ -28,6 +31,48 @@ public sealed class ChatManagerTests
     {
         _conversations.GetForUserAsync(_conversation.Id, UserId, Arg.Any<CancellationToken>()).Returns(_conversation);
         _messages.GetRecentAsync(_conversation.Id, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        _attachments.GetForMessagesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+    }
+
+    [Fact]
+    public async Task StartTurn_links_attachments_and_sends_them_to_the_model()
+    {
+        var file = new MessageAttachment(UserId, "Program.cs", "text/plain", AttachmentKind.Text, 12, "hash", "attachments/x/y", Now);
+        _attachments.GetUnsentForUserAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([file]);
+        _storage.ReadAsync("attachments/x/y", Arg.Any<CancellationToken>()).Returns("class Program {}"u8.ToArray());
+        var manager = CreateManager();
+
+        var turn = await manager.StartTurnAsync(
+            UserId, _conversation.Id, new SendMessageRequest("Explain this", [file.Id]), TestContext.Current.CancellationToken);
+
+        Assert.Equal(turn.UserMessage.Id, file.MessageId);
+        var sent = Assert.Single(turn.Request.Messages[^1].Attachments);
+        Assert.Equal("Program.cs", sent.FileName);
+        Assert.Equal("class Program {}", sent.Text);
+    }
+
+    [Fact]
+    public async Task StartTurn_rejects_unknown_or_already_sent_attachments()
+    {
+        _attachments.GetUnsentForUserAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+        var manager = CreateManager();
+
+        await Assert.ThrowsAsync<RequestValidationException>(() => manager.StartTurnAsync(
+            UserId, _conversation.Id, new SendMessageRequest("hi", [Guid.NewGuid()]), TestContext.Current.CancellationToken));
+        _messages.DidNotReceive().Add(Arg.Any<Message>());
+    }
+
+    [Fact]
+    public void SelectHistory_counts_attachments_in_the_budget()
+    {
+        var old = Msg(MessageRole.User, "old question");
+        var recent = Msg(MessageRole.User, "recent");
+        var bigFile = new MessageAttachment(UserId, "big.txt", "text/plain", AttachmentKind.Text, 500, "h", "p", Now);
+        var attachmentsByMessage = new Dictionary<Guid, IReadOnlyList<MessageAttachment>> { [recent.Id] = [bigFile] };
+
+        var selected = ChatManager.SelectHistory([old, recent], attachmentsByMessage, maxChars: 510);
+
+        Assert.Equal([recent.Id], selected.Select(m => m.Id));
     }
 
     [Fact]
@@ -132,10 +177,13 @@ public sealed class ChatManagerTests
         _conversations,
         _messages,
         _usage,
+        _attachments,
+        _storage,
         _unitOfWork,
         _ai,
         Microsoft.Extensions.Options.Options.Create(new AIOptions()),
         Microsoft.Extensions.Options.Options.Create(new ChatOptions()),
+        Microsoft.Extensions.Options.Options.Create(new AttachmentOptions()),
         TimeProvider.System,
         NullLogger<ChatManager>.Instance);
 

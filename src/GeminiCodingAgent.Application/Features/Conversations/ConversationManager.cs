@@ -1,4 +1,5 @@
 using GeminiCodingAgent.Application.Common;
+using GeminiCodingAgent.Application.Features.Attachments;
 using GeminiCodingAgent.Application.Interfaces.Persistence;
 using GeminiCodingAgent.Domain.Entities;
 
@@ -7,6 +8,7 @@ namespace GeminiCodingAgent.Application.Features.Conversations;
 public sealed class ConversationManager(
     IConversationRepository conversations,
     IMessageRepository messages,
+    IAttachmentRepository attachments,
     IUnitOfWork unitOfWork,
     TimeProvider time)
 {
@@ -68,11 +70,13 @@ public sealed class ConversationManager(
     {
         await GetOwnedAsync(userId, id, ct);
         var all = await messages.GetAllAsync(id, ct);
-        return [.. all.Select(ToDto)];
+        var files = (await attachments.GetForMessagesAsync([.. all.Select(m => m.Id)], ct))
+            .ToLookup(a => a.MessageId!.Value);
+        return [.. all.Select(m => ToDto(m, [.. files[m.Id].Select(AttachmentManager.ToDto)]))];
     }
 
-    internal static MessageDto ToDto(Message m) =>
-        new(m.Id, m.Role.ToString().ToLowerInvariant(), m.Content, m.Status.ToString().ToLowerInvariant(), m.Model, m.CreatedAt);
+    internal static MessageDto ToDto(Message m, IReadOnlyList<AttachmentDto> files) =>
+        new(m.Id, m.Role.ToString().ToLowerInvariant(), m.Content, m.Status.ToString().ToLowerInvariant(), m.Model, m.CreatedAt, files);
 
     private static ConversationDto ToDto(Conversation c) => new(c.Id, c.Title, c.CreatedAt, c.UpdatedAt);
 

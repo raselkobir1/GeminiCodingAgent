@@ -43,3 +43,29 @@ public interface IAIUsageRepository
 {
     void Add(AIUsageRecord record);
 }
+
+public interface IWorkspaceRepository
+{
+    Task<Workspace?> GetForUserAsync(Guid id, Guid userId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Workspace>> ListForUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    void Add(Workspace workspace);
+
+    void Remove(Workspace workspace);
+}
+
+public interface IAttachmentRepository
+{
+    Task<MessageAttachment?> GetForUserAsync(Guid id, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Attachments of this user that are not yet part of a sent message (tracked, so they can be linked).</summary>
+    Task<IReadOnlyList<MessageAttachment>> GetUnsentForUserAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Read-only attachments of the given messages, oldest first.</summary>
+    Task<IReadOnlyList<MessageAttachment>> GetForMessagesAsync(IReadOnlyCollection<Guid> messageIds, CancellationToken cancellationToken);
+
+    void Add(MessageAttachment attachment);
+
+    void Remove(MessageAttachment attachment);
+}
