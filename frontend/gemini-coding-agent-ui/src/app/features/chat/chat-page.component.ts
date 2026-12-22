@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   OnDestroy,
   effect,
@@ -11,10 +12,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
+import { Router } from '@angular/router';
+import { ATTACHMENT_ACCEPT, AttachmentApiService } from '../../core/api/attachment-api.service';
 import { ConversationApiService } from '../../core/api/conversation-api.service';
-import { ConversationDto, MessageRole, MessageStatus } from '../../core/api/models';
+import { AttachmentDto, MessageRole, MessageStatus, errorMessage } from '../../core/api/models';
+import { ConversationStore } from '../../core/state/conversation.store';
 import { ChatRequestError, ChatStreamService, Usage } from '../../core/chat/chat-stream.service';
 import { MarkdownComponent } from '../../shared/markdown/markdown.component';
 
@@ -25,11 +27,22 @@ interface ChatMessage {
   status: MessageStatus | 'streaming';
   error?: string;
   usage?: Usage;
+  attachments?: AttachmentDto[];
 }
+
+/** A file in the composer: uploading, uploaded, or failed. */
+interface PendingFile {
+  key: string;
+  name: string;
+  attachment?: AttachmentDto;
+  error?: string;
+}
+
+const MAX_FILES = 5;
 
 @Component({
   selector: 'app-chat-page',
-  imports: [FormsModule, MarkdownComponent, RouterLink],
+  imports: [FormsModule, MarkdownComponent],
   templateUrl: './chat-page.component.html',
   styleUrl: './chat-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,28 +51,27 @@ export class ChatPageComponent implements OnDestroy {
   private readonly api = inject(ConversationApiService);
   private readonly stream = inject(ChatStreamService);
   private readonly router = inject(Router);
-  protected readonly auth = inject(AuthService);
+  private readonly attachmentsApi = inject(AttachmentApiService);
+  private readonly store = inject(ConversationStore);
+  protected readonly accept = ATTACHMENT_ACCEPT;
 
   /** Conversation ID from the route (/chat/:id), bound by withComponentInputBinding. */
   readonly id = input<string | undefined>();
 
-  protected readonly conversations = signal<ConversationDto[]>([]);
   protected readonly messages = signal<ChatMessage[]>([]);
   protected readonly loadingMessages = signal(false);
   protected readonly sending = signal(false);
   protected readonly pageError = signal<string | null>(null);
-  protected readonly search = signal('');
+  protected readonly files = signal<PendingFile[]>([]);
+  protected readonly uploading = computed(() => this.files().some((f) => !f.attachment && !f.error));
   protected draft = '';
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private abort: AbortController | null = null;
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
   /** Set while a new conversation is created by sending, so the route change does not reload it. */
   private skipLoadFor: string | null = null;
 
   constructor() {
-    void this.loadConversations();
-
     effect(() => {
       const id = this.id();
       untracked(() => void this.openConversation(id));
@@ -68,41 +80,35 @@ export class ChatPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.abort?.abort();
-    clearTimeout(this.searchTimer);
+    this.store.busy.set(false);
   }
 
-  protected onSearch(value: string): void {
-    this.search.set(value);
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.loadConversations(), 300);
-  }
-
-  protected newChat(): void {
-    if (this.sending()) {
-      return;
+  protected async addFiles(input: HTMLInputElement): Promise<void> {
+    const picked = Array.from(input.files ?? []);
+    input.value = '';
+    const room = MAX_FILES - this.files().length;
+    if (picked.length > room) {
+      this.pageError.set(`You can attach at most ${MAX_FILES} files to one message.`);
     }
-    void this.router.navigate(['/chat']);
+    await Promise.all(picked.slice(0, Math.max(room, 0)).map((file) => this.upload(file)));
   }
 
-  protected async rename(conversation: ConversationDto, event: Event): Promise<void> {
-    event.stopPropagation();
-    const title = window.prompt('Rename conversation', conversation.title)?.trim();
-    if (!title || title === conversation.title) {
-      return;
+  protected async removeFile(file: PendingFile): Promise<void> {
+    this.files.update((list) => list.filter((f) => f.key !== file.key));
+    if (file.attachment) {
+      await this.attachmentsApi.remove(file.attachment.id).catch(() => undefined);
     }
-    const updated = await this.api.rename(conversation.id, title);
-    this.conversations.update((list) => list.map((c) => (c.id === updated.id ? updated : c)));
   }
 
-  protected async remove(conversation: ConversationDto, event: Event): Promise<void> {
-    event.stopPropagation();
-    if (!window.confirm(`Delete "${conversation.title}"? This cannot be undone.`)) {
-      return;
-    }
-    await this.api.delete(conversation.id);
-    this.conversations.update((list) => list.filter((c) => c.id !== conversation.id));
-    if (this.id() === conversation.id) {
-      void this.router.navigate(['/chat']);
+  private async upload(file: File): Promise<void> {
+    const key = crypto.randomUUID();
+    this.files.update((list) => [...list, { key, name: file.name }]);
+    const set = (change: Partial<PendingFile>) =>
+      this.files.update((list) => list.map((f) => (f.key === key ? { ...f, ...change } : f)));
+    try {
+      set({ attachment: await this.attachmentsApi.upload(file) });
+    } catch (e) {
+      set({ error: errorMessage(e, 'Upload failed.') });
     }
   }
 
@@ -119,11 +125,15 @@ export class ChatPageComponent implements OnDestroy {
 
   protected async send(): Promise<void> {
     const content = this.draft.trim();
-    if (!content || this.sending()) {
+    if (!content || this.sending() || this.uploading()) {
       return;
     }
 
+    const attachments = this.files()
+      .map((f) => f.attachment)
+      .filter((a): a is AttachmentDto => !!a);
     this.sending.set(true);
+    this.store.busy.set(true);
     this.pageError.set(null);
     let conversationId = this.id();
 
@@ -131,17 +141,18 @@ export class ChatPageComponent implements OnDestroy {
       if (!conversationId) {
         const created = await this.api.create();
         conversationId = created.id;
-        this.conversations.update((list) => [created, ...list]);
+        this.store.add(created);
         this.skipLoadFor = created.id;
         this.messages.set([]);
         await this.router.navigate(['/chat', created.id]);
       }
 
       this.draft = '';
+      this.files.set([]);
       const assistantTempId = crypto.randomUUID();
       this.messages.update((list) => [
         ...list,
-        { id: crypto.randomUUID(), role: 'user', content, status: 'completed' },
+        { id: crypto.randomUUID(), role: 'user', content, status: 'completed', attachments },
         { id: assistantTempId, role: 'assistant', content: '', status: 'streaming' },
       ]);
       this.scrollToBottom();
@@ -159,7 +170,7 @@ export class ChatPageComponent implements OnDestroy {
             onStart: (start) => {
               patch((m) => ({ ...m, id: start.assistantMessageId }));
               assistantId = start.assistantMessageId;
-              this.touchConversation(start.conversationId, start.conversationTitle);
+              this.store.touch(start.conversationId, start.conversationTitle);
             },
             onDelta: (text) => {
               patch((m) => ({ ...m, content: m.content + text }));
@@ -170,6 +181,7 @@ export class ChatPageComponent implements OnDestroy {
             onEnd: (end) => patch((m) => ({ ...m, status: end.status })),
           },
           this.abort.signal,
+          attachments.map((a) => a.id),
         );
         patch((m) => (m.status === 'streaming' ? { ...m, status: 'interrupted' } : m));
       } catch (e) {
@@ -185,7 +197,12 @@ export class ChatPageComponent implements OnDestroy {
     } finally {
       this.abort = null;
       this.sending.set(false);
+      this.store.busy.set(false);
     }
+  }
+
+  protected icon(kind: AttachmentDto['kind']): string {
+    return kind === 'image' ? '🖼' : kind === 'pdf' ? '📕' : '📄';
   }
 
   protected trackStatus(m: ChatMessage): string {
@@ -223,26 +240,6 @@ export class ChatPageComponent implements OnDestroy {
     } finally {
       this.loadingMessages.set(false);
     }
-  }
-
-  private async loadConversations(): Promise<void> {
-    try {
-      const result = await this.api.list(this.search());
-      this.conversations.set(result.items);
-    } catch {
-      this.pageError.set('Could not load conversations.');
-    }
-  }
-
-  private touchConversation(id: string, title: string): void {
-    this.conversations.update((list) => {
-      const existing = list.find((c) => c.id === id);
-      if (!existing) {
-        return list;
-      }
-      const updated = { ...existing, title, updatedAt: new Date().toISOString() };
-      return [updated, ...list.filter((c) => c.id !== id)];
-    });
   }
 
   private scrollToBottom(): void {

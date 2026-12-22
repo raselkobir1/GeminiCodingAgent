@@ -8,15 +8,25 @@ export const routes: Routes = [
     loadComponent: () => import('./features/login/login.component').then((m) => m.LoginComponent),
   },
   {
-    path: 'chat',
+    path: '',
     canActivate: [authGuard],
-    loadComponent: () => import('./features/chat/chat-page.component').then((m) => m.ChatPageComponent),
+    loadComponent: () => import('./features/shell/shell.component').then((m) => m.ShellComponent),
+    children: [
+      {
+        path: 'chat',
+        loadComponent: () => import('./features/chat/chat-page.component').then((m) => m.ChatPageComponent),
+      },
+      {
+        path: 'chat/:id',
+        loadComponent: () => import('./features/chat/chat-page.component').then((m) => m.ChatPageComponent),
+      },
+      {
+        path: 'workspaces/:id',
+        loadComponent: () =>
+          import('./features/workspace/workspace-page.component').then((m) => m.WorkspacePageComponent),
+      },
+      { path: '', pathMatch: 'full', redirectTo: 'chat' },
+    ],
   },
-  {
-    path: 'chat/:id',
-    canActivate: [authGuard],
-    loadComponent: () => import('./features/chat/chat-page.component').then((m) => m.ChatPageComponent),
-  },
-  { path: '', pathMatch: 'full', redirectTo: 'chat' },
   { path: '**', redirectTo: 'chat' },
 ];

@@ -43,3 +43,34 @@ const markdown = new Marked({
 export function renderMarkdown(source: string): string {
   return markdown.parse(source, { async: false });
 }
+
+const extensionLanguages: Record<string, string> = {
+  cs: 'csharp',
+  csproj: 'xml',
+  props: 'xml',
+  targets: 'xml',
+  config: 'xml',
+  slnx: 'xml',
+  razor: 'xml',
+  cshtml: 'xml',
+  ts: 'typescript',
+  tsx: 'typescript',
+  js: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  html: 'xml',
+  htm: 'xml',
+  yml: 'yaml',
+  md: 'markdown',
+  ps1: 'powershell',
+  sh: 'bash',
+  py: 'python',
+  dockerfile: 'dockerfile',
+};
+
+/** Highlights a whole file by its name. Unknown types are escaped plain text. */
+export function highlightFile(fileName: string, code: string): string {
+  const lower = fileName.toLowerCase();
+  const ext = lower === 'dockerfile' ? 'dockerfile' : lower.includes('.') ? lower.split('.').pop()! : '';
+  return highlight(code, extensionLanguages[ext] ?? ext).html;
+}

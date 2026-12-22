@@ -1018,6 +1018,14 @@ Build incrementally. One phase per GitHub milestone; each phase merges through p
 
 **Deliverable:** The app can browse and search a local .NET project safely.
 
+**Status:** implemented on branch `phase-2/workspaces` (130 backend unit tests, 19 integration tests, 22 frontend tests). Decisions made while building:
+- *Links* means symbolic links and Windows junctions (anything .NET reports a `LinkTarget` for). Cloud-storage placeholders (OneDrive and similar) are ordinary files.
+- `PathGuard` also rejects, on every OS so behaviour is identical: `:` anywhere (drive letters, NTFS alternate data streams), names ending in a dot or space, 8.3 short names (`~1`), Windows device names (`CON`, `NUL`, `COM1`, ...) and control characters.
+- A workspace root cannot be a drive or file-system root, the user's home folder or a folder above it, or a secret folder. A root that is itself a link is resolved once at registration.
+- Removing a workspace deletes only its registration; files on disk are never touched.
+- Blocked access returns HTTP 403 with a `reason` (for example `SecretFile`, `Traversal`) and is logged without file contents.
+- Attachments are checked by content, not only by name: images and PDFs must have the right file signature, text files must not look binary. They are sent to Gemini as `inlineData` (images, PDF) or as a delimited text part marked as data, not instructions.
+
 ## Phase 3 — Tools, Function Calling and Approvals
 - `IToolProvider`, `InProcessToolProvider`, Tool Registry, canonical tools (read + write + git read).
 - Gemini function calling with signature round-tripping.
