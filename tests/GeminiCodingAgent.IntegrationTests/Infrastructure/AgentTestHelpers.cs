@@ -62,10 +62,13 @@ public static class AgentApi
     }
 
     /// <summary>Polls until the run reaches one of the statuses (default: any paused or final status).</summary>
-    public static async Task<AgentRunDto> WaitAsync(HttpClient client, Guid runId, CancellationToken ct, params string[] statuses)
+    public static Task<AgentRunDto> WaitAsync(HttpClient client, Guid runId, CancellationToken ct, params string[] statuses) =>
+        WaitAsync(client, runId, TimeSpan.FromSeconds(30), ct, statuses);
+
+    public static async Task<AgentRunDto> WaitAsync(HttpClient client, Guid runId, TimeSpan timeout, CancellationToken ct, params string[] statuses)
     {
         var wanted = statuses.Length == 0 ? Paused : statuses;
-        var deadline = DateTime.UtcNow.AddSeconds(30);
+        var deadline = DateTime.UtcNow.Add(timeout);
         while (true)
         {
             var run = await client.GetFromJsonAsync<AgentRunDto>($"/api/agent/tasks/{runId}", ct);

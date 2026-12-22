@@ -109,6 +109,30 @@ public sealed class ChangeSetManager(
         return null;
     }
 
+    /// <summary>
+    /// The combined diff of the files a run has changed and not undone, or null when there are none.
+    /// Shown before a command runs, because the command will build or run this code (spec §13.4).
+    /// </summary>
+    public async Task<string?> GetRunDiffAsync(Guid runId, Workspace workspace, CancellationToken ct)
+    {
+        var set = await changeSets.GetForRunAsync(runId, ct);
+        if (set is null)
+        {
+            return null;
+        }
+
+        var diffs = new List<string>();
+        foreach (var change in set.Changes.Where(c => !c.Reverted).OrderBy(c => c.CreatedAt))
+        {
+            if ((await DescribeAsync(workspace, change, ct)).Diff is { Length: > 0 } diff)
+            {
+                diffs.Add(diff);
+            }
+        }
+
+        return diffs.Count == 0 ? null : string.Concat(diffs);
+    }
+
     private async Task<ChangeSetDto> ToDtoAsync(FileChangeSet set, Workspace workspace, CancellationToken ct)
     {
         var files = new List<FileChangeDto>();

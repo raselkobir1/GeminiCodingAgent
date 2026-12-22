@@ -14,7 +14,7 @@ import {
 import { ApprovalStore } from '../../core/state/approval.store';
 import { DiffViewComponent } from '../../shared/diff/diff-view.component';
 import { MarkdownComponent } from '../../shared/markdown/markdown.component';
-import { OUTCOME_ICONS, describeCall, statusLabel } from './agent-labels';
+import { OUTCOME_ICONS, commandSummary, describeCall, statusLabel } from './agent-labels';
 
 /** One agent run: live timeline, approvals with diffs, and the changes with undo. */
 @Component({
@@ -44,6 +44,7 @@ export class AgentRunPageComponent implements OnDestroy {
 
   protected readonly statusLabel = statusLabel;
   protected readonly describeCall = describeCall;
+  protected readonly commandSummary = commandSummary;
   protected readonly icons = OUTCOME_ICONS;
 
   protected readonly finished = computed(() => FINISHED_STATUSES.includes(this.run()?.status ?? 'queued'));
