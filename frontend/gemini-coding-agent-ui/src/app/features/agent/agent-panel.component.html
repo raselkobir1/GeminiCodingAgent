@@ -1,0 +1,69 @@
+<form class="new-task" (ngSubmit)="start()">
+  <textarea
+    name="task"
+    [(ngModel)]="task"
+    (keydown)="onKeydown($event)"
+    rows="4"
+    placeholder="Describe a coding task, e.g. “Add a GET endpoint for customers following the existing controllers.” The agent reads the project, proposes changes and asks before every write. Ctrl+Enter to start."
+  ></textarea>
+  <div class="row">
+    <label>
+      Model
+      <select name="mode" [(ngModel)]="mode">
+        <option value="default">Default</option>
+        <option value="deep">Deep (stronger, paid tier)</option>
+      </select>
+    </label>
+    <button type="submit" [disabled]="starting() || !task.trim()">Start task</button>
+  </div>
+  @if (error()) {
+    <p class="error small">{{ error() }}</p>
+  }
+</form>
+
+<section class="runs">
+  <h2>Runs</h2>
+  @for (run of runs(); track run.id) {
+    <a class="run" [routerLink]="['/workspaces', workspaceId(), 'runs', run.id]">
+      <span class="task" [title]="run.task">{{ run.task.split('\n')[0] }}</span>
+      <span class="status" [attr.data-status]="run.status">{{ statusLabel(run.status) }}</span>
+      <span class="when">{{ run.createdAt.slice(0, 16).replace('T', ' ') }}</span>
+    </a>
+  } @empty {
+    <p class="muted">No runs yet.</p>
+  }
+</section>
+
+<section class="permissions">
+  <button class="link" (click)="togglePolicies()">{{ showPolicies() ? 'Hide' : 'Show' }} tool permissions</button>
+  @if (showPolicies()) {
+    <p class="muted small">
+      Reading is allowed by default; every change needs your approval. Secret files, excluded folders and paths outside the workspace are
+      blocked whatever you choose here. Overwriting a whole file always needs approval.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Tool</th><th>Risk</th><th>This workspace</th><th>Effective</th></tr>
+      </thead>
+      <tbody>
+        @for (p of policies(); track p.toolName) {
+          <tr>
+            <td><code [title]="p.description">{{ p.toolName }}</code></td>
+            <td>{{ p.risk }}</td>
+            <td>
+              <select [value]="policyValue(p)" (change)="setPolicy(p, $any($event.target).value)">
+                <option value="inherit">Default ({{ p.userPolicy ?? p.defaultPolicy }})</option>
+                @if (p.risk !== 'overwrite') {
+                  <option value="allow">Allow</option>
+                }
+                <option value="require-approval">Ask me</option>
+                <option value="deny">Deny</option>
+              </select>
+            </td>
+            <td>{{ p.effectivePolicy }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

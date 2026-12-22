@@ -24,6 +24,17 @@
       }
     </nav>
 
+    @if (approvals.pending().length) {
+      <section class="approvals">
+        <header>Waiting for your approval ({{ approvals.pending().length }})</header>
+        @for (p of approvals.pending(); track p.approval.id) {
+          <a class="item" [routerLink]="['/workspaces', p.workspaceId, 'runs', p.approval.runId]" [title]="p.task">
+            <span class="title">⏳ {{ p.approval.summary }}</span>
+          </a>
+        }
+      </section>
+    }
+
     <section class="workspaces">
       <header>
         <span>Workspaces</span>

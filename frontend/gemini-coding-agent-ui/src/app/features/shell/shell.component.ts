@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/api/models';
+import { ApprovalStore } from '../../core/state/approval.store';
 import { ConversationStore } from '../../core/state/conversation.store';
 import { WorkspaceStore } from '../../core/state/workspace.store';
 
@@ -18,6 +19,7 @@ export class ShellComponent implements OnDestroy {
   protected readonly auth = inject(AuthService);
   protected readonly conversations = inject(ConversationStore);
   protected readonly workspaces = inject(WorkspaceStore);
+  protected readonly approvals = inject(ApprovalStore);
   private readonly router = inject(Router);
 
   protected readonly addingWorkspace = signal(false);
@@ -31,10 +33,12 @@ export class ShellComponent implements OnDestroy {
   constructor() {
     void this.conversations.load();
     void this.workspaces.load().catch(() => this.workspaceError.set('Could not load workspaces.'));
+    this.approvals.start();
   }
 
   ngOnDestroy(): void {
     clearTimeout(this.searchTimer);
+    this.approvals.stop();
   }
 
   protected onSearch(value: string): void {

@@ -1,0 +1,139 @@
+@if (run(); as r) {
+  <header class="header">
+    <div class="title">
+      <a class="back" [routerLink]="['/workspaces', id()]" [queryParams]="{ tab: 'agent' }">← Agent runs</a>
+      <h1 [title]="r.task">{{ r.task.split('\n')[0] }}</h1>
+      <div class="meta">
+        <span class="status" [attr.data-status]="r.status">{{ statusLabel(r.status) }}</span>
+        <span>{{ r.model }}</span>
+        <span>{{ r.iterations }} model call{{ r.iterations === 1 ? '' : 's' }}</span>
+        <span>{{ r.inputTokens.toLocaleString() }} in · {{ r.outputTokens.toLocaleString() }} out tokens</span>
+        @if (cost() !== null) {
+          <span>~${{ cost() }}</span>
+        }
+      </div>
+    </div>
+    @if (!finished()) {
+      <button class="secondary danger" [disabled]="busy()" (click)="cancel()">Stop run</button>
+    }
+  </header>
+
+  <div class="timeline">
+    @if (error()) {
+      <p class="error banner" role="alert">{{ error() }}</p>
+    }
+
+    @for (step of steps(); track step.sequence) {
+      @switch (step.kind) {
+        @case ('task') {
+          <div class="task">{{ step.text }}</div>
+        }
+        @case ('model-turn') {
+          @if (step.text) {
+            <div class="model"><app-markdown [content]="step.text" /></div>
+          }
+        }
+        @case ('tool-result') {
+          <details class="tool" [attr.data-outcome]="step.outcome">
+            <summary>
+              <span class="icon">{{ icons[step.outcome ?? 'succeeded'] }}</span>
+              <code>{{ describeCall(step) }}</code>
+              @if (step.outcome !== 'succeeded') {
+                <span class="outcome">{{ step.outcome }}</span>
+              }
+            </summary>
+            @if (stepData(step, 'diff'); as diff) {
+              <app-diff-view [diff]="diff" />
+            }
+            <pre class="output">{{ step.text }}</pre>
+          </details>
+        }
+        @case ('approval-requested') {
+          <section class="approval" [class.pending]="isPending(step)">
+            <h3>{{ step.text }}</h3>
+            @if (stepData(step, 'preview'); as preview) {
+              <app-diff-view [diff]="preview" />
+            }
+            @if (isPending(step)) {
+              @if (rejecting() === step.toolCallId) {
+                <form class="reject" (ngSubmit)="reject(step)">
+                  <input name="reason" [(ngModel)]="rejectReason" placeholder="Why? (optional, the agent sees this)" maxlength="1000" />
+                  <button type="submit" class="danger-solid" [disabled]="busy()">Reject</button>
+                  <button type="button" class="secondary" (click)="rejecting.set(null)">Back</button>
+                </form>
+              } @else {
+                <div class="actions">
+                  <button [disabled]="busy()" (click)="approve(step)">Approve</button>
+                  <button class="secondary" [disabled]="busy()" (click)="rejecting.set(step.toolCallId)">Reject…</button>
+                </div>
+              }
+            }
+          </section>
+        }
+        @case ('approval-decided') {
+          <p class="note">{{ decision(step) }}</p>
+        }
+        @case ('status') {
+          @if (step.text) {
+            <p class="note" [class.error]="step.data?.['status'] === 'failed' || step.data?.['status'] === 'timed-out'">
+              {{ statusLabel($any(step.data?.['status'])) }}: {{ step.text }}
+            </p>
+          }
+        }
+      }
+    }
+
+    @if (liveText()) {
+      <div class="model live"><app-markdown [content]="liveText()" /><span class="cursor"></span></div>
+    } @else if (r.status === 'running' || r.status === 'queued') {
+      <p class="note working">{{ statusLabel(r.status) }}…</p>
+    }
+
+    @if (changeSet(); as cs) {
+      <section class="changes">
+        <header>
+          <h2>Changed files ({{ cs.files.length }})</h2>
+          @if (finished() && cs.status !== 'reverted') {
+            <button class="secondary" [disabled]="busy()" (click)="undo()">Undo all changes</button>
+          } @else if (cs.status === 'reverted') {
+            <span class="muted">Undone</span>
+          }
+        </header>
+        @if (revertResult(); as result) {
+          @if (result.conflicts.length) {
+            <div class="error">
+              <p>Some files were not restored:</p>
+              <ul>
+                @for (c of result.conflicts; track c.path) {
+                  <li><code>{{ c.path }}</code>: {{ c.reason }}</li>
+                }
+              </ul>
+            </div>
+          } @else {
+            <p class="note">Restored {{ result.reverted.length }} file{{ result.reverted.length === 1 ? '' : 's' }}.</p>
+          }
+        }
+        @for (file of cs.files; track file.path) {
+          <details class="file" [open]="cs.files.length <= 3">
+            <summary>
+              <code>{{ file.path }}</code>
+              <span class="badge">{{ file.operation }}</span>
+              @if (file.state !== 'applied') {
+                <span class="badge warn">{{ file.state }}</span>
+              } @else {
+                <span class="muted">+{{ file.added }} −{{ file.removed }}</span>
+              }
+            </summary>
+            @if (file.diff) {
+              <app-diff-view [diff]="file.diff" />
+            }
+          </details>
+        }
+      </section>
+    }
+  </div>
+} @else if (error()) {
+  <p class="error banner">{{ error() }}</p>
+} @else {
+  <p class="muted placeholder">Loading run…</p>
+}

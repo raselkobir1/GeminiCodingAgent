@@ -8,7 +8,7 @@ A personal, local-first AI coding assistant: a chat app plus a coding agent that
 - **Memory:** PostgreSQL + pgvector
 - **Runs on:** macOS and Windows
 
-> **Status:** Phase 1 (foundation, login, streaming chat) and Phase 2 (workspaces, safe file browsing and search, chat attachments) are implemented. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
+> **Status:** Phases 1–3 are implemented: streaming chat, workspaces with safe file browsing and search, chat attachments, and the coding agent that edits files with your approval and can undo its changes. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
 
 ## Prerequisites
 
@@ -56,6 +56,16 @@ In the sidebar, click **+** next to *Workspaces* and enter the full path of a pr
 
 What the app will never show or send to the model: secret files (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `appsettings.Production.json`, `.ssh/`, `.aws/` and more — see `WorkspaceDefaults.cs`), build and tool folders (`bin`, `obj`, `node_modules`, `.git`, ...), anything outside the folder (including through symbolic links or junctions), and binary files. Drive roots and your home folder cannot be registered as a workspace. Extra folders to hide can be set per workspace in *Settings*, and limits in `appsettings.json` under `Workspace`.
 
+### Coding agent
+
+Open a workspace, switch to the **Agent** tab and describe a task. The agent reads the project with its tools (folder tree, file list, code search, file reading, read-only git), then proposes changes. **Every change waits for your approval**: you see the exact diff and can approve, or reject with a reason the agent reads and adapts to. Pending approvals also show in the sidebar and survive a restart of the API.
+
+When a run has finished, its page lists every changed file with its diff and an **Undo all changes** button. Undo restores the original files, except files you edited yourself afterwards; those are left alone and listed.
+
+Safety rules that always apply, whatever the tool permissions say: the agent cannot touch secret files, build folders or anything outside the workspace; edits need the file's current SHA-256 (so it cannot overwrite changes it has not seen); writes are atomic and keep the file's encoding and line endings; git tools are read-only. Under *Show tool permissions* you can let specific tools run without asking, or turn tools off. Overwriting a whole file always needs approval. Limits per run (model calls, tokens, cost, working time) are in `appsettings.json` under `Agent`.
+
+With the offline fake AI you can try the flow without a key: each line `call: tool_name {json}` in the task becomes one tool call, for example `call: read_file {"path":"README.md"}`.
+
 ### Attachments
 
 Use the 📎 button in the chat box to attach up to 5 files (10 MB each): code and text files, PNG/JPEG/WebP images, and PDFs. Secret files are refused. Attachments are stored under the app's data folder, not in your project.
@@ -88,7 +98,7 @@ docs/                                 Technical specification
 
 ## Repository workflow
 
-- `main` is always buildable; work happens on branches (`phase-2/...`, `fix/...`) and merges through pull requests.
+- `main` is always buildable; work happens on branches (`phase-3/...`, `fix/...`) and merges through pull requests.
 - CI (`.github/workflows/ci.yml`) builds and tests on Windows, macOS and Ubuntu.
 - Commit messages follow Conventional Commits.
 
@@ -96,7 +106,7 @@ docs/                                 Technical specification
 
 1. ~~Foundation, auth and chat~~
 2. ~~Workspaces and project understanding~~
-3. Tools, function calling and approvals
+3. ~~Tools, function calling and approvals~~
 4. Command execution and verification
 5. MCP
 6. RAG and project memory

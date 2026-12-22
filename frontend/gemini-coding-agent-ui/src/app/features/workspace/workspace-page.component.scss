@@ -201,3 +201,26 @@
 .danger {
   color: #c0392b;
 }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+
+  button {
+    background: transparent;
+    color: inherit;
+    border: 1px solid transparent;
+    padding: 6px 14px;
+
+    &.active {
+      border-color: var(--border);
+      background: var(--hover);
+      font-weight: 600;
+    }
+  }
+}
+
+.agent {
+  flex: 1;
+  min-height: 0;
+}
