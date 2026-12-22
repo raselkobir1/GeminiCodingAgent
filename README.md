@@ -8,7 +8,7 @@ A personal, local-first AI coding assistant: a chat app plus a coding agent that
 - **Memory:** PostgreSQL + pgvector
 - **Runs on:** macOS and Windows
 
-> **Status:** Phase 1 (foundation, login, streaming chat) is implemented. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
+> **Status:** Phase 1 (foundation, login, streaming chat) and Phase 2 (workspaces, safe file browsing and search, chat attachments) are implemented. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
 
 ## Prerequisites
 
@@ -50,6 +50,16 @@ On the very first start the API log shows one `ERR` line saying it could not con
 dotnet run --project src/GeminiCodingAgent.WebAPI -- --AI:Provider=Fake
 ```
 
+### Workspaces
+
+In the sidebar, click **+** next to *Workspaces* and enter the full path of a project folder (for example `D:\Projects\MyApi` or `/Users/me/code/my-api`). You can then browse the folder tree, open files and search the code. Everything is read-only in this phase.
+
+What the app will never show or send to the model: secret files (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `appsettings.Production.json`, `.ssh/`, `.aws/` and more — see `WorkspaceDefaults.cs`), build and tool folders (`bin`, `obj`, `node_modules`, `.git`, ...), anything outside the folder (including through symbolic links or junctions), and binary files. Drive roots and your home folder cannot be registered as a workspace. Extra folders to hide can be set per workspace in *Settings*, and limits in `appsettings.json` under `Workspace`.
+
+### Attachments
+
+Use the 📎 button in the chat box to attach up to 5 files (10 MB each): code and text files, PNG/JPEG/WebP images, and PDFs. Secret files are refused. Attachments are stored under the app's data folder, not in your project.
+
 ### Gemini models
 
 Configured in `src/GeminiCodingAgent.WebAPI/appsettings.json` under `AI:Models`. The default chat model is `gemini-helium` (free tier, supports function calling). On the free tier, Google may use your prompts to improve its products — don't send proprietary code until you are on the paid tier.
@@ -68,9 +78,9 @@ cd frontend/gemini-coding-agent-ui && npm test -- --watch=false
 ```text
 src/GeminiCodingAgent.Domain          Entities (no dependencies)
 src/GeminiCodingAgent.Application     Managers, interfaces, provider-neutral AI models
-src/GeminiCodingAgent.Infrastructure  EF Core + Npgsql, Gemini adapter, JWT, password hashing
+src/GeminiCodingAgent.Infrastructure  EF Core + Npgsql, Gemini adapter, JWT, password hashing, file system
 src/GeminiCodingAgent.WebAPI          Controllers, SSE streaming, error handling, startup
-frontend/gemini-coding-agent-ui       Angular app (login, chat with streaming Markdown)
+frontend/gemini-coding-agent-ui       Angular app (login, streaming chat, attachments, workspace browser)
 tests/                                xUnit unit and integration tests
 docker/                               PostgreSQL + pgvector for local development
 docs/                                 Technical specification
@@ -78,14 +88,14 @@ docs/                                 Technical specification
 
 ## Repository workflow
 
-- `main` is always buildable; work happens on branches (`phase-1/...`, `fix/...`) and merges through pull requests.
+- `main` is always buildable; work happens on branches (`phase-2/...`, `fix/...`) and merges through pull requests.
 - CI (`.github/workflows/ci.yml`) builds and tests on Windows, macOS and Ubuntu.
 - Commit messages follow Conventional Commits.
 
 ## Roadmap
 
 1. ~~Foundation, auth and chat~~
-2. Workspaces and project understanding
+2. ~~Workspaces and project understanding~~
 3. Tools, function calling and approvals
 4. Command execution and verification
 5. MCP

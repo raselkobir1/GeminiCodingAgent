@@ -47,7 +47,13 @@ export class ChatRequestError extends Error {
 export class ChatStreamService {
   private readonly auth = inject(AuthService);
 
-  async send(conversationId: string, content: string, handlers: ChatStreamHandlers, signal: AbortSignal): Promise<void> {
+  async send(
+    conversationId: string,
+    content: string,
+    handlers: ChatStreamHandlers,
+    signal: AbortSignal,
+    attachmentIds: string[] = [],
+  ): Promise<void> {
     const token = this.auth.token;
     const response = await fetch(`/api/conversations/${conversationId}/messages`, {
       method: 'POST',
@@ -56,7 +62,7 @@ export class ChatStreamService {
         Accept: 'text/event-stream',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify(attachmentIds.length ? { content, attachmentIds } : { content }),
       signal,
     });
 

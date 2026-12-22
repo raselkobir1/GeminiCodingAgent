@@ -1,0 +1,68 @@
+<div class="layout">
+  <aside class="sidebar" [class.locked]="conversations.busy()">
+    <a class="button new-chat" routerLink="/chat">+ New chat</a>
+
+    <input
+      class="search"
+      type="search"
+      placeholder="Search conversations"
+      [value]="conversations.search()"
+      (input)="onSearch($any($event.target).value)"
+    />
+
+    <nav class="list conversations">
+      @for (c of conversations.conversations(); track c.id) {
+        <a class="item" [routerLink]="['/chat', c.id]" routerLinkActive="active">
+          <span class="title" [title]="c.title">{{ c.title }}</span>
+          <span class="actions">
+            <button class="icon" title="Rename" (click)="renameConversation(c.id, c.title, $event)">✎</button>
+            <button class="icon" title="Delete" (click)="deleteConversation(c.id, c.title, $event)">🗑</button>
+          </span>
+        </a>
+      } @empty {
+        <p class="empty">{{ conversations.search() ? 'No matches.' : 'No conversations yet.' }}</p>
+      }
+    </nav>
+
+    <section class="workspaces">
+      <header>
+        <span>Workspaces</span>
+        <button class="icon" [title]="addingWorkspace() ? 'Cancel' : 'Add workspace'" (click)="toggleAddWorkspace()">
+          {{ addingWorkspace() ? '×' : '+' }}
+        </button>
+      </header>
+
+      @if (addingWorkspace()) {
+        <form class="add-workspace" (ngSubmit)="addWorkspace()">
+          <input name="path" [(ngModel)]="newWorkspacePath" placeholder="Full folder path, e.g. D:\\Projects\\MyApi" required />
+          <input name="name" [(ngModel)]="newWorkspaceName" placeholder="Name (optional)" />
+          <button type="submit" [disabled]="savingWorkspace() || !newWorkspacePath.trim()">Add</button>
+        </form>
+      }
+      @if (workspaceError()) {
+        <p class="error small">{{ workspaceError() }}</p>
+      }
+
+      <nav class="list">
+        @for (w of workspaces.workspaces(); track w.id) {
+          <a class="item" [routerLink]="['/workspaces', w.id]" routerLinkActive="active" [title]="w.rootPath">
+            <span class="title">📁 {{ w.name }}</span>
+          </a>
+        } @empty {
+          @if (!addingWorkspace()) {
+            <p class="empty">Add a project folder to browse its code.</p>
+          }
+        }
+      </nav>
+    </section>
+
+    <footer class="account">
+      <span>{{ auth.user()?.username }}</span>
+      <button class="link" (click)="auth.logout()">Sign out</button>
+    </footer>
+  </aside>
+
+  <main class="page">
+    <router-outlet />
+  </main>
+</div>

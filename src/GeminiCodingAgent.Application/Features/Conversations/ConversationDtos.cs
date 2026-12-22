@@ -1,3 +1,5 @@
+using GeminiCodingAgent.Application.Features.Attachments;
+
 namespace GeminiCodingAgent.Application.Features.Conversations;
 
 public sealed record CreateConversationRequest(string? Title);
@@ -12,4 +14,5 @@ public sealed record MessageDto(
     string Content,
     string Status,
     string? Model,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    IReadOnlyList<AttachmentDto> Attachments);

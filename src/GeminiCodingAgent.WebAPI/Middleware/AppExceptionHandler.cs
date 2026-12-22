@@ -30,6 +30,12 @@ internal sealed partial class AppExceptionHandler(IProblemDetailsService problem
                 Title = v.Message,
             },
             NotFoundException => new() { Status = StatusCodes.Status404NotFound, Title = exception.Message },
+            PathAccessDeniedException denied => new()
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = denied.Message,
+                Extensions = { ["reason"] = denied.Reason.ToString() },
+            },
             ConflictException => new() { Status = StatusCodes.Status409Conflict, Title = exception.Message },
             AuthenticationFailedException => new() { Status = StatusCodes.Status401Unauthorized, Title = exception.Message },
             AIProviderException => new() { Status = StatusCodes.Status502BadGateway, Title = exception.Message },

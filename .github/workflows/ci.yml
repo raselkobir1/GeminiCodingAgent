@@ -25,7 +25,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # A fixed macOS image: jobs on "macos-latest" waited 15 minutes and were cancelled without a runner.
+        os: [windows-latest, macos-15, ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
 

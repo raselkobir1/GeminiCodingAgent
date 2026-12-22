@@ -30,6 +30,14 @@ export interface PagedResult<T> {
 export type MessageRole = 'user' | 'assistant';
 export type MessageStatus = 'completed' | 'interrupted' | 'failed';
 
+export interface AttachmentDto {
+  id: string;
+  fileName: string;
+  kind: 'text' | 'image' | 'pdf';
+  contentType: string;
+  sizeBytes: number;
+}
+
 export interface MessageDto {
   id: string;
   role: MessageRole;
@@ -37,6 +45,50 @@ export interface MessageDto {
   status: MessageStatus;
   model: string | null;
   createdAt: string;
+  attachments: AttachmentDto[];
+}
+
+export interface WorkspaceDto {
+  id: string;
+  name: string;
+  rootPath: string;
+  excludedDirectories: string[];
+  defaultExcludedDirectories: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TreeNodeDto {
+  name: string;
+  path: string;
+  type: 'file' | 'directory';
+  size: number | null;
+  readable: boolean;
+  children: TreeNodeDto[] | null;
+}
+
+export interface FileContentDto {
+  path: string;
+  content: string;
+  sha256: string;
+  sizeBytes: number;
+  totalLines: number;
+  startLine: number;
+  endLine: number;
+}
+
+export interface SearchMatchDto {
+  path: string;
+  line: number;
+  column: number;
+  text: string;
+}
+
+export interface WorkspaceSearchResultDto {
+  matches: SearchMatchDto[];
+  filesSearched: number;
+  truncated: boolean;
+  timedOut: boolean;
 }
 
 /** RFC 7807 problem response from the API. */
@@ -44,6 +96,12 @@ export interface ProblemDetails {
   title?: string;
   status?: number;
   errors?: Record<string, string[]>;
+}
+
+/** Reads the problem body from an HttpClient error, if there is one. */
+export function errorMessage(error: unknown, fallback: string): string {
+  const body = (error as { error?: unknown } | null)?.error;
+  return problemMessage(body && typeof body === 'object' ? (body as ProblemDetails) : null, fallback);
 }
 
 /** Turns an API problem into one readable sentence. */

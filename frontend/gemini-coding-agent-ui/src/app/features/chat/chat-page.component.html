@@ -1,95 +1,87 @@
-<div class="layout">
-  <aside class="sidebar">
-    <button class="new-chat" (click)="newChat()" [disabled]="sending()">+ New chat</button>
+<div class="messages" #scroller>
+    @if (pageError()) {
+      <p class="error banner" role="alert">{{ pageError() }}</p>
+    }
 
-    <input
-      class="search"
-      type="search"
-      placeholder="Search conversations"
-      [value]="search()"
-      (input)="onSearch($any($event.target).value)"
-    />
+    @if (loadingMessages()) {
+      <p class="muted center">Loading…</p>
+    } @else if (messages().length === 0) {
+      <div class="welcome">
+        <h2>How can I help?</h2>
+        <p class="muted">Ask about code, architecture or anything technical. Press Enter to send, Shift+Enter for a new line.</p>
+      </div>
+    }
 
-    <nav class="conversations" [class.locked]="sending()">
-      @for (c of conversations(); track c.id) {
-        <a class="conversation" [class.active]="c.id === id()" [routerLink]="['/chat', c.id]">
-          <span class="title" [title]="c.title">{{ c.title }}</span>
-          <span class="actions">
-            <button class="icon" title="Rename" (click)="rename(c, $event)">✎</button>
-            <button class="icon" title="Delete" (click)="remove(c, $event)">🗑</button>
-          </span>
-        </a>
-      } @empty {
-        <p class="empty">{{ search() ? 'No matches.' : 'No conversations yet.' }}</p>
-      }
-    </nav>
-
-    <footer class="account">
-      <span>{{ auth.user()?.username }}</span>
-      <button class="link" (click)="auth.logout()">Sign out</button>
-    </footer>
-  </aside>
-
-  <main class="chat">
-    <div class="messages" #scroller>
-      @if (pageError()) {
-        <p class="error banner" role="alert">{{ pageError() }}</p>
-      }
-
-      @if (loadingMessages()) {
-        <p class="muted center">Loading…</p>
-      } @else if (messages().length === 0) {
-        <div class="welcome">
-          <h2>How can I help?</h2>
-          <p class="muted">Ask about code, architecture or anything technical. Press Enter to send, Shift+Enter for a new line.</p>
-        </div>
-      }
-
-      @for (m of messages(); track m.id) {
-        <article class="message" [class.user]="m.role === 'user'" [class.assistant]="m.role === 'assistant'">
-          @if (m.role === 'user') {
-            <div class="bubble">{{ m.content }}</div>
-          } @else {
-            <div class="answer">
-              @if (m.content) {
-                <app-markdown [content]="m.content" />
-              } @else if (m.status === 'streaming') {
-                <span class="typing">Thinking…</span>
-              }
-              @if (m.status === 'streaming' && m.content) {
-                <span class="cursor"></span>
-              }
-              @if (trackStatus(m)) {
-                <p class="status" [class.error]="m.status === 'failed'">{{ trackStatus(m) }}</p>
-              }
-              @if (m.usage) {
-                <p class="usage">
-                  {{ m.usage.inputTokens }} in · {{ m.usage.outputTokens + m.usage.thinkingTokens }} out tokens
-                  @if (m.usage.estimatedCostUsd !== null) {
-                    · ~${{ m.usage.estimatedCostUsd.toFixed(4) }}
-                  }
-                </p>
+    @for (m of messages(); track m.id) {
+      <article class="message" [class.user]="m.role === 'user'" [class.assistant]="m.role === 'assistant'">
+        @if (m.role === 'user') {
+          @if (m.attachments?.length) {
+            <div class="chips sent">
+              @for (a of m.attachments; track a.id) {
+                <span class="chip" [title]="a.contentType">{{ icon(a.kind) }} {{ a.fileName }}</span>
               }
             </div>
           }
-        </article>
-      }
-    </div>
+          <div class="bubble">{{ m.content }}</div>
+        } @else {
+          <div class="answer">
+            @if (m.content) {
+              <app-markdown [content]="m.content" />
+            } @else if (m.status === 'streaming') {
+              <span class="typing">Thinking…</span>
+            }
+            @if (m.status === 'streaming' && m.content) {
+              <span class="cursor"></span>
+            }
+            @if (trackStatus(m)) {
+              <p class="status" [class.error]="m.status === 'failed'">{{ trackStatus(m) }}</p>
+            }
+            @if (m.usage) {
+              <p class="usage">
+                {{ m.usage.inputTokens }} in · {{ m.usage.outputTokens + m.usage.thinkingTokens }} out tokens
+                @if (m.usage.estimatedCostUsd !== null) {
+                  · ~${{ m.usage.estimatedCostUsd.toFixed(4) }}
+                }
+              </p>
+            }
+          </div>
+        }
+      </article>
+    }
+  </div>
 
-    <form class="composer" (ngSubmit)="send()">
-      <textarea
-        name="draft"
-        [(ngModel)]="draft"
-        (keydown)="onKeydown($event)"
-        rows="3"
-        placeholder="Message Gemini…"
-        [disabled]="sending()"
-      ></textarea>
-      @if (sending()) {
-        <button type="button" class="stop" (click)="stop()">Stop</button>
-      } @else {
-        <button type="submit" [disabled]="!draft.trim()">Send</button>
-      }
-    </form>
-  </main>
-</div>
+  <form class="composer" (ngSubmit)="send()">
+    @if (files().length) {
+      <div class="chips">
+        @for (f of files(); track f.key) {
+          <span class="chip" [class.failed]="f.error" [title]="f.error ?? f.name">
+            {{ f.attachment ? icon(f.attachment.kind) : f.error ? '⚠' : '…' }} {{ f.name }}
+            <button type="button" class="remove" title="Remove" (click)="removeFile(f)">×</button>
+          </span>
+        }
+      </div>
+    }
+    <input #picker type="file" multiple hidden [accept]="accept" (change)="addFiles(picker)" />
+    <button
+      type="button"
+      class="attach"
+      title="Attach files (code, text, images, PDF)"
+      [disabled]="sending() || files().length >= 5"
+      (click)="picker.click()"
+    >
+      📎
+    </button>
+    <textarea
+      name="draft"
+      [(ngModel)]="draft"
+      (keydown)="onKeydown($event)"
+      rows="3"
+      placeholder="Message Gemini…"
+      [disabled]="sending()"
+    ></textarea>
+    @if (sending()) {
+      <button type="button" class="stop" (click)="stop()">Stop</button>
+    } @else {
+      <button type="submit" [disabled]="!draft.trim() || uploading()">Send</button>
+    }
+  </form>

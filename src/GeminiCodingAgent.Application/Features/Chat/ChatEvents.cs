@@ -1,6 +1,6 @@
 namespace GeminiCodingAgent.Application.Features.Chat;
 
-public sealed record SendMessageRequest(string Content);
+public sealed record SendMessageRequest(string Content, IReadOnlyList<Guid>? AttachmentIds = null);
 
 /// <summary>Events streamed to the client while the assistant answers.</summary>
 public abstract record ChatStreamEvent;

@@ -13,6 +13,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<AIUsageRecord> AIUsageRecords => Set<AIUsageRecord>();
 
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
+
+    public DbSet<MessageAttachment> MessageAttachments => Set<MessageAttachment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 }
