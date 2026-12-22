@@ -1,3 +1,7 @@
+using GeminiCodingAgent.Application.Features.Agent;
+using GeminiCodingAgent.Application.Features.Agent.Files;
+using GeminiCodingAgent.Application.Features.Agent.Runtime;
+using GeminiCodingAgent.Application.Features.Agent.Tools;
 using GeminiCodingAgent.Application.Features.Attachments;
 using GeminiCodingAgent.Application.Features.Auth;
 using GeminiCodingAgent.Application.Features.Chat;
@@ -21,6 +25,23 @@ public static class DependencyInjection
         services.AddScoped<AttachmentManager>();
         services.AddSingleton<SecretFileFilter>();
         services.AddSingleton<PathGuard>();
+
+        // Agent (Phase 3)
+        services.AddSingleton<AgentEventHub>();
+        services.AddSingleton<AgentRunQueue>();
+        services.AddSingleton<AgentRunRegistry>();
+        services.AddSingleton<SystemPromptProvider>();
+        services.AddScoped<IToolProvider, WorkspaceToolProvider>();
+        services.AddScoped<IToolProvider, GitToolProvider>();
+        services.AddScoped<ToolRegistry>();
+        services.AddScoped<FileEditService>();
+        services.AddScoped<ToolPolicyManager>();
+        services.AddScoped<AgentStepRecorder>();
+        services.AddScoped<AgentRunProcessor>();
+        services.AddScoped<AgentManager>();
+        services.AddScoped<ApprovalManager>();
+        services.AddScoped<ChangeSetManager>();
+        services.AddScoped<AgentMaintenance>();
         return services;
     }
 }

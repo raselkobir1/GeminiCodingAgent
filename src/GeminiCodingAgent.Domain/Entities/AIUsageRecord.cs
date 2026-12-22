@@ -45,6 +45,9 @@ public sealed class AIUsageRecord : Entity
 
     public Guid? MessageId { get; private set; }
 
+    /// <summary>The agent run that made the call, for agent usage.</summary>
+    public Guid? AgentRunId { get; init; }
+
     public string Model { get; private set; } = string.Empty;
 
     /// <summary>What the call was for, e.g. "chat".</summary>

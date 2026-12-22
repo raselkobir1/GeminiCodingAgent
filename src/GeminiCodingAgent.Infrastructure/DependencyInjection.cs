@@ -1,13 +1,16 @@
 using GeminiCodingAgent.Application.Interfaces.AI;
 using GeminiCodingAgent.Application.Interfaces.FileSystem;
 using GeminiCodingAgent.Application.Interfaces.Persistence;
+using GeminiCodingAgent.Application.Interfaces.Processes;
 using GeminiCodingAgent.Application.Interfaces.Security;
 using GeminiCodingAgent.Application.Options;
+using GeminiCodingAgent.Infrastructure.Agent;
 using GeminiCodingAgent.Infrastructure.AI.Fake;
 using GeminiCodingAgent.Infrastructure.AI.Gemini;
 using GeminiCodingAgent.Infrastructure.FileSystem;
 using GeminiCodingAgent.Infrastructure.Options;
 using GeminiCodingAgent.Infrastructure.Persistence;
+using GeminiCodingAgent.Infrastructure.Processes;
 using GeminiCodingAgent.Infrastructure.Repositories;
 using GeminiCodingAgent.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -30,6 +33,7 @@ public static class DependencyInjection
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.Configure<WorkspaceOptions>(configuration.GetSection(WorkspaceOptions.SectionName));
         services.Configure<AttachmentOptions>(configuration.GetSection(AttachmentOptions.SectionName));
+        services.Configure<AgentOptions>(configuration.GetSection(AgentOptions.SectionName));
 
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
@@ -41,9 +45,18 @@ public static class DependencyInjection
         services.AddScoped<IAIUsageRepository, AIUsageRepository>();
         services.AddScoped<IWorkspaceRepository, WorkspaceRepository>();
         services.AddScoped<IAttachmentRepository, AttachmentRepository>();
+        services.AddScoped<IAgentRunRepository, AgentRunRepository>();
+        services.AddScoped<IAgentStepRepository, AgentStepRepository>();
+        services.AddScoped<IToolApprovalRepository, ToolApprovalRepository>();
+        services.AddScoped<IToolExecutionLogRepository, ToolExecutionLogRepository>();
+        services.AddScoped<IToolPolicyRepository, ToolPolicyRepository>();
+        services.AddScoped<IFileChangeSetRepository, FileChangeSetRepository>();
 
         services.AddSingleton<IFileSystem, LocalFileSystem>();
         services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
+        services.AddSingleton<ISnapshotStore, LocalSnapshotStore>();
+        services.AddSingleton<IProcessRunner, ProcessRunner>();
+        services.AddHostedService<AgentRunWorker>();
 
         services.AddSingleton<IPasswordService, PasswordService>();
         services.AddSingleton<ITokenService, JwtTokenService>();

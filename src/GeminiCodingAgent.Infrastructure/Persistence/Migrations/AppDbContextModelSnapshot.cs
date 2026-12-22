@@ -29,6 +29,9 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AgentRunId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("CachedTokens")
                         .HasColumnType("integer");
 
@@ -75,11 +78,143 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AgentRunId");
+
                     b.HasIndex("ConversationId");
 
                     b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("AIUsageRecords", (string)null);
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.AgentRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ActiveMilliseconds")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("CostUsd")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Iterations")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("NextSequence")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Task")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AgentRuns_WorkspaceId_Active")
+                        .HasFilter("\"Status\" IN ('Queued', 'Running', 'AwaitingApproval')");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("AgentRuns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AgentRuns_Status", "\"Status\" IN ('Queued', 'Running', 'AwaitingApproval', 'Completed', 'Failed', 'Cancelled', 'TimedOut')");
+                        });
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.AgentStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Data")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("ProviderPayload")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ToolCallId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ToolName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("AgentSteps", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AgentSteps_Kind", "\"Kind\" IN ('Task', 'ModelTurn', 'ToolResult', 'ApprovalRequested', 'ApprovalDecided', 'Status')");
+                        });
                 });
 
             modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.Conversation", b =>
@@ -109,6 +244,94 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "UpdatedAt");
 
                     b.ToTable("Conversations", (string)null);
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.FileChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AfterSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("BeforeSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("ChangeSetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("Reverted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SnapshotPath")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangeSetId", "Path")
+                        .IsUnique();
+
+                    b.ToTable("FileChanges", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FileChanges_Operation", "\"Operation\" IN ('Create', 'Edit', 'Overwrite')");
+                        });
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.FileChangeSet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RevertedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("FileChangeSets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FileChangeSets_Status", "\"Status\" IN ('Applied', 'Reverted', 'PartiallyReverted')");
+                        });
                 });
 
             modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.Message", b =>
@@ -210,6 +433,167 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
                     b.ToTable("MessageAttachments", (string)null);
                 });
 
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.ToolApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Arguments")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ExecutionStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Preview")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ToolCallId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ToolName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId", "ToolCallId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Status");
+
+                    b.ToTable("ToolApprovals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ToolApprovals_Status", "\"Status\" IN ('Pending', 'Approved', 'Rejected', 'Expired')");
+                        });
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.ToolExecutionLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Arguments")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DurationMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ToolName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId");
+
+                    b.HasIndex("WorkspaceId", "CreatedAt");
+
+                    b.ToTable("ToolExecutionLogs", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ToolExecutionLogs_Outcome", "\"Outcome\" IN ('Succeeded', 'Failed', 'Blocked', 'Rejected', 'Interrupted')");
+                        });
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.ToolPermissionPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Policy")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("ToolName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.HasIndex("UserId", "WorkspaceId", "ToolName")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "WorkspaceId", "ToolName"), false);
+
+                    b.ToTable("ToolPermissionPolicies", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ToolPermissionPolicies_Policy", "\"Policy\" IN ('Allow', 'RequireApproval', 'Deny')");
+                        });
+                });
+
             modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -276,6 +660,11 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.AIUsageRecord", b =>
                 {
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.AgentRun", null)
+                        .WithMany()
+                        .HasForeignKey("AgentRunId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("GeminiCodingAgent.Domain.Entities.Conversation", null)
                         .WithMany()
                         .HasForeignKey("ConversationId")
@@ -288,11 +677,53 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.AgentRun", b =>
+                {
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.AgentStep", b =>
+                {
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.AgentRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.Conversation", b =>
                 {
                     b.HasOne("GeminiCodingAgent.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.FileChange", b =>
+                {
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.FileChangeSet", null)
+                        .WithMany("Changes")
+                        .HasForeignKey("ChangeSetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.FileChangeSet", b =>
+                {
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.AgentRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -320,6 +751,37 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.ToolApproval", b =>
+                {
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.AgentRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.ToolExecutionLog", b =>
+                {
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.AgentRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.ToolPermissionPolicy", b =>
+                {
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GeminiCodingAgent.Domain.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.Workspace", b =>
                 {
                     b.HasOne("GeminiCodingAgent.Domain.Entities.User", null)
@@ -327,6 +789,11 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GeminiCodingAgent.Domain.Entities.FileChangeSet", b =>
+                {
+                    b.Navigation("Changes");
                 });
 #pragma warning restore 612, 618
         }

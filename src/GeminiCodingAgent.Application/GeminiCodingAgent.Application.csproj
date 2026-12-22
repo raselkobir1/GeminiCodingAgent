@@ -9,4 +9,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="GeminiCodingAgent.UnitTests" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Features\Agent\SystemPrompt.md" LogicalName="GeminiCodingAgent.Application.Agent.SystemPrompt.md" />
+  </ItemGroup>
 </Project>

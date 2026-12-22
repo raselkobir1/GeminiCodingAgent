@@ -69,3 +69,70 @@ public interface IAttachmentRepository
 
     void Remove(MessageAttachment attachment);
 }
+
+public interface IAgentRunRepository
+{
+    Task<AgentRun?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<AgentRun?> GetForUserAsync(Guid id, Guid userId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AgentRun>> ListForUserAsync(Guid userId, Guid? workspaceId, int take, CancellationToken cancellationToken);
+
+    /// <summary>True if the workspace has a run that is queued, running or waiting for approval.</summary>
+    Task<bool> HasActiveRunAsync(Guid workspaceId, CancellationToken cancellationToken);
+
+    /// <summary>IDs of runs that were queued or running (used after a restart).</summary>
+    Task<IReadOnlyList<Guid>> ListUnfinishedWorkAsync(CancellationToken cancellationToken);
+
+    void Add(AgentRun run);
+}
+
+public interface IAgentStepRepository
+{
+    /// <summary>Steps with a sequence above <paramref name="afterSequence"/>, in order, read-only.</summary>
+    Task<IReadOnlyList<AgentStep>> ListAsync(Guid runId, int afterSequence, CancellationToken cancellationToken);
+
+    void Add(AgentStep step);
+}
+
+public interface IToolApprovalRepository
+{
+    Task<ToolApproval?> GetForUserAsync(Guid id, Guid userId, CancellationToken cancellationToken);
+
+    Task<ToolApproval?> FindForCallAsync(Guid runId, string toolCallId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ToolApproval>> ListPendingForUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ToolApproval>> ListPendingForRunAsync(Guid runId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ToolApproval>> ListExpiredPendingAsync(DateTime nowUtc, CancellationToken cancellationToken);
+
+    void Add(ToolApproval approval);
+}
+
+public interface IToolExecutionLogRepository
+{
+    void Add(ToolExecutionLog log);
+}
+
+public interface IToolPolicyRepository
+{
+    /// <summary>The user's policies: user-wide ones and those for <paramref name="workspaceId"/> (if given).</summary>
+    Task<IReadOnlyList<ToolPermissionPolicy>> ListAsync(Guid userId, Guid? workspaceId, CancellationToken cancellationToken);
+
+    void Add(ToolPermissionPolicy policy);
+
+    void Remove(ToolPermissionPolicy policy);
+}
+
+public interface IFileChangeSetRepository
+{
+    /// <summary>The change set of a run, with its changes, tracked.</summary>
+    Task<FileChangeSet?> GetForRunAsync(Guid runId, CancellationToken cancellationToken);
+
+    Task<FileChangeSet?> GetForUserAsync(Guid id, Guid userId, CancellationToken cancellationToken);
+
+    void Add(FileChangeSet changeSet);
+
+    void AddChange(FileChange change);
+}

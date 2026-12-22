@@ -76,4 +76,37 @@ public sealed class GeminiRequestBuilderTests
         Assert.Equal("AQID", (string?)parts[1]!["inlineData"]!["data"]);
         Assert.Equal("What is in these?", (string?)parts[2]!["text"]);
     }
+
+    [Fact]
+    public void Declares_tools_and_sends_function_responses()
+    {
+        var request = new AIRequest("m", null,
+        [
+            new AIMessage(AIRole.User, "task"),
+            new AIMessage(AIRole.Model, "", """{"role":"model","parts":[{"functionCall":{"id":"c1","name":"read_file","args":{"path":"a"}},"thoughtSignature":"sig"}]}"""),
+            new AIMessage(AIRole.User, string.Empty) { FunctionResponses = [new AIFunctionResponse("c1", "read_file", "text", false)] },
+            new AIMessage(AIRole.User, string.Empty) { FunctionResponses = [new AIFunctionResponse(null, "list_files", "denied", true)] },
+        ])
+        {
+            Tools = [new AIToolDeclaration("read_file", "Reads", """{"type":"object","properties":{"path":{"type":"string"}}}""")],
+        };
+
+        var body = GeminiRequestBuilder.Build(request);
+
+        var declaration = body["tools"]![0]!["functionDeclarations"]![0]!;
+        Assert.Equal("read_file", (string?)declaration["name"]);
+        Assert.Equal("string", (string?)declaration["parameters"]!["properties"]!["path"]!["type"]);
+
+        var contents = body["contents"]!.AsArray();
+        Assert.Equal(3, contents.Count);
+        Assert.Equal("sig", (string?)contents[1]!["parts"]![0]!["thoughtSignature"]);
+
+        // Both results go back in one user turn, without an empty text part.
+        var parts = contents[2]!["parts"]!.AsArray();
+        Assert.Equal(2, parts.Count);
+        Assert.Equal("c1", (string?)parts[0]!["functionResponse"]!["id"]);
+        Assert.Equal("text", (string?)parts[0]!["functionResponse"]!["response"]!["output"]);
+        Assert.Null(parts[1]!["functionResponse"]!["id"]);
+        Assert.Equal("denied", (string?)parts[1]!["functionResponse"]!["response"]!["error"]);
+    }
 }

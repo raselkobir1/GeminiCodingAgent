@@ -39,8 +39,15 @@ internal sealed class SseWriter : IAsyncDisposable
     public Task WriteEventAsync(string eventName, object data)
     {
         var id = Interlocked.Increment(ref _nextId);
+        return WriteEventAsync(eventName, data, id);
+    }
+
+    /// <summary>Writes an event with a caller-chosen ID (for replay with Last-Event-ID), or no ID when null.</summary>
+    public Task WriteEventAsync(string eventName, object data, long? id)
+    {
         var payload = JsonSerializer.Serialize(data, data.GetType(), Json);
-        return WriteRawAsync($"id: {id}\nevent: {eventName}\ndata: {payload}\n\n");
+        var idLine = id is null ? string.Empty : $"id: {id}\n";
+        return WriteRawAsync($"{idLine}event: {eventName}\ndata: {payload}\n\n");
     }
 
     public async ValueTask DisposeAsync()

@@ -17,6 +17,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<MessageAttachment> MessageAttachments => Set<MessageAttachment>();
 
+    public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
+
+    public DbSet<AgentStep> AgentSteps => Set<AgentStep>();
+
+    public DbSet<ToolApproval> ToolApprovals => Set<ToolApproval>();
+
+    public DbSet<ToolExecutionLog> ToolExecutionLogs => Set<ToolExecutionLog>();
+
+    public DbSet<ToolPermissionPolicy> ToolPermissionPolicies => Set<ToolPermissionPolicy>();
+
+    public DbSet<FileChangeSet> FileChangeSets => Set<FileChangeSet>();
+
+    public DbSet<FileChange> FileChanges => Set<FileChange>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 }

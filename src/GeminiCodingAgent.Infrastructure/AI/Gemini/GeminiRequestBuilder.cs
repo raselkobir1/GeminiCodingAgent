@@ -51,6 +51,19 @@ internal static class GeminiRequestBuilder
             };
         }
 
+        if (request.Tools.Count > 0)
+        {
+            body["tools"] = new JsonArray(new JsonObject
+            {
+                ["functionDeclarations"] = new JsonArray([.. request.Tools.Select(t => (JsonNode)new JsonObject
+                {
+                    ["name"] = t.Name,
+                    ["description"] = t.Description,
+                    ["parameters"] = JsonNode.Parse(t.ParametersSchema),
+                })]),
+            });
+        }
+
         if (request.MaxOutputTokens is { } maxTokens)
         {
             body["generationConfig"] = new JsonObject { ["maxOutputTokens"] = maxTokens };
@@ -86,7 +99,27 @@ internal static class GeminiRequestBuilder
             }
         }
 
-        parts.Add(new JsonObject { ["text"] = message.Text });
+        foreach (var result in message.FunctionResponses)
+        {
+            var functionResponse = new JsonObject
+            {
+                ["name"] = result.Name,
+                ["response"] = new JsonObject { [result.IsError ? "error" : "output"] = result.Output },
+            };
+            if (result.Id is not null)
+            {
+                functionResponse["id"] = result.Id;
+            }
+
+            parts.Add(new JsonObject { ["functionResponse"] = functionResponse });
+        }
+
+        // A turn that only returns function results has no text part.
+        if (message.Text.Length > 0 || parts.Count == 0)
+        {
+            parts.Add(new JsonObject { ["text"] = message.Text });
+        }
+
         return parts;
     }
 
