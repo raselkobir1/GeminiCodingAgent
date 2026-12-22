@@ -1,0 +1,133 @@
+:root {
+  --bg-main: #ffffff;
+  --bg-sidebar: #1f2229;
+  --bg-user: #eef1f6;
+  --bg-code: #0d1117;
+  --text: #1d2129;
+  --text-muted: #6b7280;
+  --text-sidebar: #e6e8ec;
+  --border: #e2e5ea;
+  --accent: #2f6fed;
+  --danger: #b42318;
+
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg-main);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.markdown {
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p,
+  ul,
+  ol {
+    margin: 0 0 12px;
+  }
+
+  :not(pre) > code {
+    background: var(--bg-user);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+
+  table {
+    border-collapse: collapse;
+    margin-bottom: 12px;
+  }
+
+  th,
+  td {
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+  }
+
+  blockquote {
+    margin: 0 0 12px;
+    padding-left: 12px;
+    border-left: 3px solid var(--border);
+    color: var(--text-muted);
+  }
+}
+
+.code-block {
+  margin: 0 0 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-code);
+
+  .code-header {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: #9aa4b2;
+    background: #161b22;
+  }
+
+  .copy-code {
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+      color: #fff;
+    }
+  }
+
+  pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+  }
+
+  code.hljs {
+    padding: 0;
+    background: transparent;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}

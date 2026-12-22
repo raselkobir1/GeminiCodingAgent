@@ -8,30 +8,73 @@ A personal, local-first AI coding assistant: a chat app plus a coding agent that
 - **Memory:** PostgreSQL + pgvector
 - **Runs on:** macOS and Windows
 
-> **Status:** specification ready, Phase 1 not started. See [`docs/technical-specification.md`](docs/technical-specification.md).
+> **Status:** Phase 1 (foundation, login, streaming chat) is implemented. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
 
 ## Prerequisites
 
 | Tool | Version |
 |---|---|
-| .NET SDK | 10.x |
+| .NET SDK | 10.0.x (pinned in `global.json`) |
 | Node.js | current LTS or newer |
-| Angular CLI | latest |
 | Docker Desktop | latest (runs PostgreSQL only) |
 | Git | any recent |
 | Gemini API key | free from [Google AI Studio](https://aistudio.google.com/apikey) |
 
-## Getting a Gemini API key
+## Run it locally
 
-1. Open https://aistudio.google.com/apikey and sign in with a Google account.
-2. Create an API key.
-3. After Phase 1 exists, store it with User Secrets (never in a file in the repo):
+The commands are the same on macOS and Windows.
 
-   ```bash
-   dotnet user-secrets set "Gemini:ApiKey" "<your-key>" --project src/GeminiCodingAgent.WebAPI
-   ```
+```bash
+# 1. Start PostgreSQL (bound to 127.0.0.1:5432)
+docker compose -f docker/docker-compose.yml up -d
 
-On the free tier, Google may use your prompts to improve its products. Don't send proprietary code until you're on the paid tier.
+# 2. Store your Gemini key outside the repository (run this in your own terminal)
+dotnet user-secrets set "Gemini:ApiKey" "<your-key>" --id gemini-coding-agent
+
+# 3. Start the API on http://localhost:5080 (applies database migrations on start)
+dotnet run --project src/GeminiCodingAgent.WebAPI
+
+# 4. In a second terminal, start the UI on http://localhost:4200
+cd frontend/gemini-coding-agent-ui
+npm ci
+npm start
+```
+
+Open http://localhost:4200. On the first visit you create your local account (username and a password of at least 12 characters); after that you sign in.
+
+On the very first start the API log shows one `ERR` line saying it could not connect to database `gemini_agent`. That is EF Core noticing the database is new, just before the migration creates its tables; it does not happen again.
+
+**No key yet?** Run the API with the offline fake AI, which echoes your messages:
+
+```bash
+dotnet run --project src/GeminiCodingAgent.WebAPI -- --AI:Provider=Fake
+```
+
+### Gemini models
+
+Configured in `src/GeminiCodingAgent.WebAPI/appsettings.json` under `AI:Models`. The default chat model is `gemini-helium` (free tier, supports function calling). On the free tier, Google may use your prompts to improve its products — don't send proprietary code until you are on the paid tier.
+
+## Tests
+
+```bash
+dotnet test tests/GeminiCodingAgent.UnitTests          # fast, no dependencies
+dotnet test tests/GeminiCodingAgent.IntegrationTests   # needs Docker (starts its own PostgreSQL container)
+
+cd frontend/gemini-coding-agent-ui && npm test -- --watch=false
+```
+
+## Project layout
+
+```text
+src/GeminiCodingAgent.Domain          Entities (no dependencies)
+src/GeminiCodingAgent.Application     Managers, interfaces, provider-neutral AI models
+src/GeminiCodingAgent.Infrastructure  EF Core + Npgsql, Gemini adapter, JWT, password hashing
+src/GeminiCodingAgent.WebAPI          Controllers, SSE streaming, error handling, startup
+frontend/gemini-coding-agent-ui       Angular app (login, chat with streaming Markdown)
+tests/                                xUnit unit and integration tests
+docker/                               PostgreSQL + pgvector for local development
+docs/                                 Technical specification
+```
 
 ## Repository workflow
 
@@ -41,7 +84,7 @@ On the free tier, Google may use your prompts to improve its products. Don't sen
 
 ## Roadmap
 
-1. Foundation, auth and chat
+1. ~~Foundation, auth and chat~~
 2. Workspaces and project understanding
 3. Tools, function calling and approvals
 4. Command execution and verification
