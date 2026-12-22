@@ -41,6 +41,9 @@
               @if (step.outcome !== 'succeeded') {
                 <span class="outcome">{{ step.outcome }}</span>
               }
+              @if (step.data?.['via'] === 'mcp') {
+                <span class="via" title="Run by the local MCP tool server">MCP</span>
+              }
               @if (commandSummary(step.data); as summary) {
                 <span class="command-summary">{{ summary }}</span>
               }

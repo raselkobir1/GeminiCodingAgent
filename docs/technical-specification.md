@@ -1075,6 +1075,16 @@ Build incrementally. One phase per GitHub milestone; each phase merges through p
 
 **Deliverable:** Standardized, extensible tool layer without changing the orchestrator.
 
+**Status:** implemented on branch `phase-5/mcp` (200 backend unit tests, 38 integration tests, 29 frontend tests). Decisions made while building:
+- *SDK:* `ModelContextProtocol` 2.4.1 (server) and `ModelContextProtocol.Core` 2.4.1 (client). 2.5.0 needs Microsoft.Extensions 11.x, which this .NET 10 solution does not use yet.
+- *Which tools run in the server:* the read tools (workspace and git) and the command tools. **Writes stay in the API**: their change sets and snapshots (undo) live in the database, which the server cannot reach. The orchestrator is unchanged. `ToolRegistry` keeps the built-in definitions (name, arguments, risk) and only routes execution; the preview always comes from the built-in tool. A server tool the backend does not know is offered with the Execute risk (approval by default), and only if its arguments are strings, integers or booleans.
+- *Processes:* one server per workspace, started on first use and stopped after `Mcp:IdleMinutes` (10). It is restarted when the workspace's folder or exclusions change, or after a crash. Its working folder is its own folder, never the workspace, so the workspace can be renamed or deleted. It exits when the API's pipe closes, even if the API is killed. The tool list is read once at startup from a server started on an empty folder.
+- *Startup arguments:* `--root`, `--exclude` (repeatable), `--user-id`, `--allow-commands`, `--allow-writes`. On its own the server is read-only; the API passes `--allow-commands`. Workspace and agent settings are passed as `GCA_MCP_` environment variables. Secret-looking environment variables of the API (keys, tokens, passwords, connection strings, `GEMINI*`) are removed.
+- *Defense in depth in the server:* it validates the root with the same rules as workspace registration (no drive root, no home folder or a folder containing it, no secret folder). It refuses to run as Administrator/root. It offers only the tools enabled at startup, rejects unknown tools and arguments, and applies PathGuard and the command rules itself.
+- *Result format:* the text content is what the model reads. `structuredContent` carries the UI data, the failure flag, the audit log line and, for errors, whether the path was blocked (with the reason), so the API records the same outcome (Succeeded / Failed / Blocked) as for an in-process tool. Cancelling a run cancels the MCP request, which kills the command's process tree in the server.
+- *Fallback:* if the server cannot be started (or `Mcp:Enabled` is false), the same tools run inside the API.
+- Third-party MCP servers remain out of scope (§10).
+
 ## Phase 6 — RAG and Project Memory
 - `gemini-embedding-2` at 768 dims, pgvector HNSW.
 - Chunking, incremental indexing, `search_knowledge` tool, file references in answers.

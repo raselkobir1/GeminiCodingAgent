@@ -1,3 +1,4 @@
+using GeminiCodingAgent.Application.Features.Agent.Tools;
 using GeminiCodingAgent.Application.Common;
 using GeminiCodingAgent.Application.Features.Workspaces;
 using GeminiCodingAgent.Application.Interfaces.FileSystem;
@@ -28,7 +29,7 @@ public sealed class ChangeSetManager(
     ISnapshotStore snapshots,
     PathGuard guard,
     IUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time) : IRunDiffSource
 {
     public async Task<ChangeSetDto> GetAsync(Guid userId, Guid id, CancellationToken ct)
     {

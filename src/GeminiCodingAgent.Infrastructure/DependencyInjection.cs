@@ -7,7 +7,9 @@ using GeminiCodingAgent.Application.Options;
 using GeminiCodingAgent.Infrastructure.Agent;
 using GeminiCodingAgent.Infrastructure.AI.Fake;
 using GeminiCodingAgent.Infrastructure.AI.Gemini;
+using GeminiCodingAgent.Application.Features.Agent.Tools.Mcp;
 using GeminiCodingAgent.Infrastructure.FileSystem;
+using GeminiCodingAgent.Infrastructure.Mcp;
 using GeminiCodingAgent.Infrastructure.Options;
 using GeminiCodingAgent.Infrastructure.Persistence;
 using GeminiCodingAgent.Infrastructure.Processes;
@@ -58,6 +60,12 @@ public static class DependencyInjection
         services.AddSingleton<IProcessRunner, ProcessRunner>();
         services.AddHostedService<AgentRunWorker>();
 
+        // MCP tool server (Phase 5)
+        services.Configure<McpOptions>(configuration.GetSection(McpOptions.SectionName));
+        services.AddSingleton<McpToolHost>();
+        services.AddSingleton<IMcpToolHost>(sp => sp.GetRequiredService<McpToolHost>());
+        services.AddHostedService<McpWarmupService>();
+
         services.AddSingleton<IPasswordService, PasswordService>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton(sp => JwtSigningKey.Load(
@@ -65,6 +73,17 @@ public static class DependencyInjection
             sp.GetRequiredService<IOptions<StorageOptions>>().Value.ResolveDataRoot()));
 
         AddAIProvider(services, configuration);
+        return services;
+    }
+
+    /// <summary>
+    /// The local file system and process runner, without database or AI. Used by the MCP server, which runs
+    /// tools for one workspace.
+    /// </summary>
+    public static IServiceCollection AddLocalToolRuntime(this IServiceCollection services)
+    {
+        services.AddSingleton<IFileSystem, LocalFileSystem>();
+        services.AddSingleton<IProcessRunner, ProcessRunner>();
         return services;
     }
 
