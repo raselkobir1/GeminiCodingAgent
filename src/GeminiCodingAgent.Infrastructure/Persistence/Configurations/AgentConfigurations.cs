@@ -27,6 +27,8 @@ internal sealed class AgentRunConfiguration : IEntityTypeConfiguration<AgentRun>
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Task).HasMaxLength(AgentRun.MaxTaskLength).IsRequired();
         builder.Property(r => r.Model).HasMaxLength(100).IsRequired();
+        builder.Property(r => r.Profile).HasMaxLength(AgentRun.MaxProfileLength).IsRequired().HasDefaultValue("general");
+        builder.Property(r => r.Plan).HasMaxLength(AgentRun.MaxPlanLength);
         builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(30);
         builder.Property(r => r.CostUsd).HasPrecision(18, 6);
         builder.Property(r => r.Error).HasMaxLength(2000);

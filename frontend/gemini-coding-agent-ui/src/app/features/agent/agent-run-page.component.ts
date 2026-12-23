@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AgentStreamService } from '../../core/agent/agent-stream.service';
@@ -8,6 +18,7 @@ import {
   AgentStepDto,
   ChangeSetDto,
   FINISHED_STATUSES,
+  PlanItemDto,
   RevertResultDto,
   errorMessage,
 } from '../../core/api/models';
@@ -47,7 +58,24 @@ export class AgentRunPageComponent implements OnDestroy {
   protected readonly commandSummary = commandSummary;
   protected readonly icons = OUTCOME_ICONS;
 
-  protected readonly finished = computed(() => FINISHED_STATUSES.includes(this.run()?.status ?? 'queued'));
+  /** The agent's checklist: the latest update_plan result (live), else the plan saved on the run. */
+  protected readonly plan = computed<PlanItemDto[]>(() => {
+    const latest = [...this.steps()]
+      .reverse()
+      .find(
+        (s) =>
+          s.kind === 'tool-result' && s.toolName === 'update_plan' && s.outcome === 'succeeded',
+      );
+    const items = (latest?.data as { items?: PlanItemDto[] } | null | undefined)?.items;
+    return items ?? this.run()?.plan ?? [];
+  });
+  protected readonly planDone = computed(
+    () => this.plan().filter((p) => p.status === 'done').length,
+  );
+
+  protected readonly finished = computed(() =>
+    FINISHED_STATUSES.includes(this.run()?.status ?? 'queued'),
+  );
   protected readonly cost = computed(() => {
     const c = this.run()?.costUsd;
     return c === null || c === undefined ? null : c.toFixed(4);
@@ -55,7 +83,12 @@ export class AgentRunPageComponent implements OnDestroy {
 
   /** Approval IDs that already have a decision. */
   private readonly decided = computed(
-    () => new Set(this.steps().filter((s) => s.kind === 'approval-decided').map((s) => String(s.data?.['approvalId']))),
+    () =>
+      new Set(
+        this.steps()
+          .filter((s) => s.kind === 'approval-decided')
+          .map((s) => String(s.data?.['approvalId'])),
+      ),
   );
 
   private abort: AbortController | null = null;
@@ -82,7 +115,12 @@ export class AgentRunPageComponent implements OnDestroy {
   protected decision(step: AgentStepDto): string {
     const decision = String(step.data?.['decision'] ?? '');
     const reason = step.data?.['reason'];
-    const label = decision === 'approved' ? 'You approved this.' : decision === 'expired' ? 'The request expired.' : 'You rejected this';
+    const label =
+      decision === 'approved'
+        ? 'You approved this.'
+        : decision === 'expired'
+          ? 'The request expired.'
+          : 'You rejected this';
     return decision === 'rejected' ? `${label}${reason ? ': ' + String(reason) : '.'}` : label;
   }
 
@@ -103,7 +141,9 @@ export class AgentRunPageComponent implements OnDestroy {
   }
 
   protected async cancel(): Promise<void> {
-    if (!window.confirm('Stop this run? Changes already applied stay; you can undo them afterwards.')) {
+    if (
+      !window.confirm('Stop this run? Changes already applied stay; you can undo them afterwards.')
+    ) {
       return;
     }
     this.busy.set(true);
@@ -119,7 +159,12 @@ export class AgentRunPageComponent implements OnDestroy {
 
   protected async undo(): Promise<void> {
     const id = this.run()?.changeSetId;
-    if (!id || !window.confirm('Restore the original files? Files you changed since the agent wrote them are left alone.')) {
+    if (
+      !id ||
+      !window.confirm(
+        'Restore the original files? Files you changed since the agent wrote them are left alone.',
+      )
+    ) {
       return;
     }
     this.busy.set(true);
@@ -191,13 +236,18 @@ export class AgentRunPageComponent implements OnDestroy {
         lastSequence,
         {
           onStep: (step) => {
-            this.steps.update((list) => (list.some((s) => s.sequence === step.sequence) ? list : [...list, step]));
+            this.steps.update((list) =>
+              list.some((s) => s.sequence === step.sequence) ? list : [...list, step],
+            );
             if (step.kind === 'model-turn') {
               this.liveText.set('');
             }
-            const newStatus = step.kind === 'status' ? (step.data?.['status'] as AgentRunDto['status']) : null;
+            const newStatus =
+              step.kind === 'status' ? (step.data?.['status'] as AgentRunDto['status']) : null;
             if (newStatus) {
-              this.run.update((r) => (r ? { ...r, status: newStatus, error: step.text ?? r.error } : r));
+              this.run.update((r) =>
+                r ? { ...r, status: newStatus, error: step.text ?? r.error } : r,
+              );
             }
           },
           onDelta: (text) => this.liveText.update((t) => t + text),

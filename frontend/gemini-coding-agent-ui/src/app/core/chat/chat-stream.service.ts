@@ -34,7 +34,10 @@ export interface ChatStreamHandlers {
 }
 
 export class ChatRequestError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
     super(message);
   }
 }
@@ -54,6 +57,7 @@ export class ChatStreamService {
     signal: AbortSignal,
     attachmentIds: string[] = [],
     contextConversationIds: string[] = [],
+    mode: 'default' | 'deep' = 'default',
   ): Promise<void> {
     const token = this.auth.token;
     const response = await fetch(`/api/conversations/${conversationId}/messages`, {
@@ -67,6 +71,7 @@ export class ChatStreamService {
         content,
         ...(attachmentIds.length ? { attachmentIds } : {}),
         ...(contextConversationIds.length ? { contextConversationIds } : {}),
+        ...(mode === 'deep' ? { mode } : {}),
       }),
       signal,
     });
@@ -76,7 +81,10 @@ export class ChatStreamService {
         this.auth.logout();
       }
       const problem = (await response.json().catch(() => null)) as ProblemDetails | null;
-      throw new ChatRequestError(problemMessage(problem, `Request failed (HTTP ${response.status}).`), response.status);
+      throw new ChatRequestError(
+        problemMessage(problem, `Request failed (HTTP ${response.status}).`),
+        response.status,
+      );
     }
 
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

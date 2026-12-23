@@ -14,6 +14,16 @@
         <option value="deep">Deep (stronger, paid tier)</option>
       </select>
     </label>
+    @if (profiles().length) {
+      <label [title]="profileDescription()">
+        Agent
+        <select name="profile" [(ngModel)]="profile">
+          @for (p of profiles(); track p.name) {
+            <option [value]="p.name">{{ p.title }}{{ p.readOnly ? ' (read-only)' : '' }}</option>
+          }
+        </select>
+      </label>
+    }
     <button type="submit" [disabled]="starting() || !task.trim()">Start task</button>
   </div>
   @if (error()) {
@@ -26,6 +36,9 @@
   @for (run of runs(); track run.id) {
     <a class="run" [routerLink]="['/workspaces', workspaceId(), 'runs', run.id]">
       <span class="task" [title]="run.task">{{ run.task.split('\n')[0] }}</span>
+      @if (run.profile !== 'general') {
+        <span class="profile">{{ run.profile }}</span>
+      }
       <span class="status" [attr.data-status]="run.status">{{ statusLabel(run.status) }}</span>
       <span class="when">{{ run.createdAt.slice(0, 16).replace('T', ' ') }}</span>
     </a>
@@ -35,20 +48,30 @@
 </section>
 
 <section class="permissions">
-  <button class="link" (click)="togglePolicies()">{{ showPolicies() ? 'Hide' : 'Show' }} tool permissions</button>
+  <button class="link" (click)="togglePolicies()">
+    {{ showPolicies() ? 'Hide' : 'Show' }} tool permissions
+  </button>
   @if (showPolicies()) {
     <p class="muted small">
-      Reading is allowed by default; every change needs your approval. Secret files, excluded folders and paths outside the workspace are
-      blocked whatever you choose here. Overwriting a whole file always needs approval.
+      Reading is allowed by default; every change needs your approval. Secret files, excluded
+      folders and paths outside the workspace are blocked whatever you choose here. Overwriting a
+      whole file always needs approval.
     </p>
     <table>
       <thead>
-        <tr><th>Tool</th><th>Risk</th><th>This workspace</th><th>Effective</th></tr>
+        <tr>
+          <th>Tool</th>
+          <th>Risk</th>
+          <th>This workspace</th>
+          <th>Effective</th>
+        </tr>
       </thead>
       <tbody>
         @for (p of policies(); track p.toolName) {
           <tr>
-            <td><code [title]="p.description">{{ p.toolName }}</code></td>
+            <td>
+              <code [title]="p.description">{{ p.toolName }}</code>
+            </td>
             <td>{{ p.risk }}</td>
             <td>
               <select [value]="policyValue(p)" (change)="setPolicy(p, $any($event.target).value)">

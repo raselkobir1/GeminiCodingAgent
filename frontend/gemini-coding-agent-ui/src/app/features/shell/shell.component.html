@@ -1,6 +1,10 @@
 <div class="layout">
   <aside class="sidebar" [class.locked]="conversations.busy()">
     <a class="button new-chat" routerLink="/chat">+ New chat</a>
+    <nav class="pages">
+      <a routerLink="/tasks" routerLinkActive="active">Tasks</a>
+      <a routerLink="/usage" routerLinkActive="active">Usage</a>
+    </nav>
 
     <input
       class="search"

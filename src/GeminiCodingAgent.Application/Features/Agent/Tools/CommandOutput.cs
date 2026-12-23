@@ -75,9 +75,14 @@ public static partial class CommandOutput
 
     /// <summary>The text sent to the model: summary first, then the (root-relative) output.</summary>
     public static (string Text, JsonObject Data, bool Failed) Format(
-        string commandLine, ProcessResult result, string workspaceRoot, TimeSpan timeout)
+        string commandLine, ProcessResult result, string workspaceRoot, TimeSpan timeout, string? containerRoot = null)
     {
         var output = Relativize(Combine(result), workspaceRoot);
+        if (containerRoot is not null)
+        {
+            output = output.Replace(containerRoot + "/", string.Empty, StringComparison.Ordinal);
+        }
+
         var summary = Summarize(output);
         var failed = result.TimedOut || result.ExitCode != 0;
 

@@ -1,8 +1,22 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AgentApiService } from '../../core/api/agent-api.service';
-import { AgentRunDto, ToolPolicyDto, ToolPolicyValue, errorMessage } from '../../core/api/models';
+import {
+  AgentProfileDto,
+  AgentRunDto,
+  ToolPolicyDto,
+  ToolPolicyValue,
+  errorMessage,
+} from '../../core/api/models';
 import { statusLabel } from './agent-labels';
 
 /** The agent tab of a workspace: start a task, see earlier runs, and set tool permissions. */
@@ -26,9 +40,15 @@ export class AgentPanelComponent {
   protected readonly starting = signal(false);
   protected task = '';
   protected mode: 'default' | 'deep' = 'default';
+  protected profile = 'general';
+  protected readonly profiles = signal<AgentProfileDto[]>([]);
   protected readonly statusLabel = statusLabel;
 
   constructor() {
+    this.api.profiles().then(
+      (p) => this.profiles.set(p),
+      () => undefined,
+    );
     effect(() => {
       const id = this.workspaceId();
       untracked(() => void this.load(id));
@@ -43,7 +63,7 @@ export class AgentPanelComponent {
     this.starting.set(true);
     this.error.set(null);
     try {
-      const run = await this.api.start(this.workspaceId(), task, this.mode);
+      const run = await this.api.start(this.workspaceId(), task, this.mode, this.profile);
       this.task = '';
       void this.router.navigate(['/workspaces', this.workspaceId(), 'runs', run.id]);
     } catch (e) {
@@ -51,6 +71,10 @@ export class AgentPanelComponent {
     } finally {
       this.starting.set(false);
     }
+  }
+
+  protected profileDescription(): string {
+    return this.profiles().find((p) => p.name === this.profile)?.description ?? '';
   }
 
   protected onKeydown(event: KeyboardEvent): void {

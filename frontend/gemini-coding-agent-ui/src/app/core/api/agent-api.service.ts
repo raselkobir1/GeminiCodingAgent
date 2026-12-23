@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  AgentProfileDto,
   AgentRunDto,
   AgentStepDto,
   ApprovalDto,
@@ -16,13 +17,27 @@ import {
 export class AgentApiService {
   private readonly http = inject(HttpClient);
 
-  start(workspaceId: string, task: string, mode: 'default' | 'deep'): Promise<AgentRunDto> {
-    return firstValueFrom(this.http.post<AgentRunDto>('/api/agent/tasks', { workspaceId, task, mode }));
+  start(
+    workspaceId: string,
+    task: string,
+    mode: 'default' | 'deep',
+    profile = 'general',
+  ): Promise<AgentRunDto> {
+    return firstValueFrom(
+      this.http.post<AgentRunDto>('/api/agent/tasks', { workspaceId, task, mode, profile }),
+    );
   }
 
-  list(workspaceId: string): Promise<AgentRunDto[]> {
-    const params = new HttpParams().set('workspaceId', workspaceId);
+  /** Runs of one workspace, or of all workspaces when no ID is given (newest first). */
+  list(workspaceId?: string): Promise<AgentRunDto[]> {
+    const params = workspaceId
+      ? new HttpParams().set('workspaceId', workspaceId)
+      : new HttpParams();
     return firstValueFrom(this.http.get<AgentRunDto[]>('/api/agent/tasks', { params }));
+  }
+
+  profiles(): Promise<AgentProfileDto[]> {
+    return firstValueFrom(this.http.get<AgentProfileDto[]>('/api/agent/profiles'));
   }
 
   get(id: string): Promise<AgentRunDto> {
@@ -62,7 +77,13 @@ export class AgentApiService {
     return firstValueFrom(this.http.get<ToolPolicyDto[]>('/api/tool-policies', { params }));
   }
 
-  setPolicy(toolName: string, workspaceId: string | null, policy: ToolPolicyValue | null): Promise<ToolPolicyDto[]> {
-    return firstValueFrom(this.http.put<ToolPolicyDto[]>('/api/tool-policies', { toolName, workspaceId, policy }));
+  setPolicy(
+    toolName: string,
+    workspaceId: string | null,
+    policy: ToolPolicyValue | null,
+  ): Promise<ToolPolicyDto[]> {
+    return firstValueFrom(
+      this.http.put<ToolPolicyDto[]>('/api/tool-policies', { toolName, workspaceId, policy }),
+    );
   }
 }

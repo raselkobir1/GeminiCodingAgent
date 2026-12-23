@@ -116,7 +116,10 @@ export class ShellComponent implements OnDestroy {
     this.savingWorkspace.set(true);
     this.workspaceError.set(null);
     try {
-      const created = await this.workspaces.register(this.newWorkspacePath.trim(), this.newWorkspaceName.trim() || null);
+      const created = await this.workspaces.register(
+        this.newWorkspacePath.trim(),
+        this.newWorkspaceName.trim() || null,
+      );
       this.newWorkspacePath = '';
       this.newWorkspaceName = '';
       this.addingWorkspace.set(false);
