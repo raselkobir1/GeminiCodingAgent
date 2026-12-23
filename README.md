@@ -16,17 +16,36 @@ A personal, local-first AI coding assistant: a chat app plus a coding agent that
 |---|---|
 | .NET SDK | 10.0.x (pinned in `global.json`) |
 | Node.js | current LTS or newer |
-| Docker Desktop | latest (runs PostgreSQL only) |
+| Docker Desktop | latest (runs PostgreSQL, or the whole app) |
 | Git | any recent |
 | Gemini API key | free from [Google AI Studio](https://aistudio.google.com/apikey) |
 
-## Run it locally
+## Run it with Docker (easiest)
+
+Only Docker Desktop is needed. The commands are the same on macOS and Windows.
+
+```bash
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+# edit .env: set GEMINI_API_KEY (or AI_PROVIDER=Fake to try it offline)
+#            and PROJECTS_DIR, the folder that holds your projects
+docker compose up -d
+```
+
+Open **http://localhost:8080** and create your account. The first start builds the images (a few minutes); later starts take seconds.
+
+- **Your projects** are mounted at `/workspaces`. If `PROJECTS_DIR=D:/Projects` and your project is `D:\Projects\MyApi`, add the workspace as **`/workspaces/MyApi`**. Only folders under `PROJECTS_DIR` are visible to the app.
+- **Three containers:** `postgres` (PostgreSQL + pgvector), `api` (the Web API and the MCP server, with the .NET 10 SDK, Node.js and git so the agent can build and test), and `web` (the Angular app served by nginx, which forwards `/api` to the API, including the streamed answers). Everything is bound to `127.0.0.1`.
+- **Data** is kept in Docker volumes: the database, app data (JWT signing key, attachments, undo snapshots), NuGet packages and data-protection keys. `docker compose down` keeps them; `docker compose down -v` deletes them.
+- **After pulling new code:** `docker compose up -d --build`. Logs: `docker compose logs -f api`.
+- The API runs as a normal (non-root) user. Build and test commands run inside the `api` container, with the SDK versions of the image (.NET 10, Node.js 22). `Agent:CommandIsolation=Docker` is not available in this mode.
+
+## Run it locally for development
 
 The commands are the same on macOS and Windows.
 
 ```bash
-# 1. Start PostgreSQL (bound to 127.0.0.1:5432)
-docker compose -f docker/docker-compose.yml up -d
+# 1. Start only PostgreSQL (bound to 127.0.0.1:5432)
+docker compose up -d postgres
 
 # 2. Store your Gemini key outside the repository (run this in your own terminal)
 dotnet user-secrets set "Gemini:ApiKey" "<your-key>" --id gemini-coding-agent

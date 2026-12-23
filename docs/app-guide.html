@@ -118,16 +118,36 @@
 <h3>Prerequisites</h3>
 <table>
   <tr><th>Tool</th><th>Why</th></tr>
-  <tr><td>.NET 10 SDK</td><td>Runs the backend API and the MCP server; also used by the agent for <code>dotnet build/test</code>.</td></tr>
-  <tr><td>Node.js (with npm)</td><td>Runs the Angular user interface.</td></tr>
-  <tr><td>Docker</td><td>Runs PostgreSQL with the pgvector extension (and the integration tests).</td></tr>
+  <tr><td>.NET 10 SDK</td><td>Only to run without Docker: the backend API and the MCP server, and the agent's <code>dotnet build/test</code>.</td></tr>
+  <tr><td>Node.js (with npm)</td><td>Only to run without Docker: the Angular user interface.</td></tr>
+  <tr><td>Docker Desktop</td><td>Runs the whole app with one command – or only PostgreSQL + pgvector when you develop natively.</td></tr>
   <tr><td>A Gemini API key</td><td>Free from <a href="https://aistudio.google.com/apikey">Google AI Studio</a>. Optional to try the app: the offline <i>fake</i> AI needs no key.</td></tr>
 </table>
 
-<h3>First start</h3>
+<h3>Quick start with Docker (recommended)</h3>
+<p>Only Docker Desktop is needed. Everything – database, backend and frontend – starts with one command.</p>
 <ol class="steps">
-  <li><b>Start the database.</b>
-<pre><code>docker compose -f docker/docker-compose.yml up -d</code></pre></li>
+  <li><b>Create your settings file</b> from the example and edit it:
+<pre><code>cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env</code></pre>
+  Set <code>GEMINI_API_KEY</code> (or <code>AI_PROVIDER=Fake</code> to try it offline) and <code>PROJECTS_DIR</code>, the folder that holds your projects (for example <code>D:/Projects</code> or <code>/Users/me/code</code>). The <code>.env</code> file is git-ignored.</li>
+  <li><b>Start everything:</b>
+<pre><code>docker compose up -d</code></pre>
+  The first start builds the images (a few minutes).</li>
+  <li><b>Open <code>http://localhost:8080</code></b> and create your account.</li>
+  <li><b>Add a workspace</b> as <code>/workspaces/&lt;project folder&gt;</code> – your <code>PROJECTS_DIR</code> is mounted at <code>/workspaces</code> inside the container.</li>
+</ol>
+<table>
+  <tr><th>Container</th><th>What runs in it</th></tr>
+  <tr><td><code>postgres</code></td><td>PostgreSQL 17 + pgvector (data in a Docker volume)</td></tr>
+  <tr><td><code>api</code></td><td>The Web API and the MCP server, with the .NET 10 SDK, Node.js 22 and git so the agent can build and test. Runs as a non-root user; applies database migrations on start.</td></tr>
+  <tr><td><code>web</code></td><td>The Angular app served by nginx on port 8080, which forwards <code>/api</code> (including streamed answers) to the API.</td></tr>
+</table>
+<p>Useful commands: <code>docker compose logs -f api</code>, <code>docker compose up -d --build</code> after pulling new code, <code>docker compose down</code> (keeps data) or <code>docker compose down -v</code> (deletes data).</p>
+
+<h3>Run without Docker (development)</h3>
+<ol class="steps">
+  <li><b>Start only the database.</b>
+<pre><code>docker compose up -d postgres</code></pre></li>
   <li><b>Store your Gemini key</b> in .NET User Secrets – outside the project folder, never in a file in the repository. Run this in your own terminal:
 <pre><code>dotnet user-secrets set "Gemini:ApiKey" "&lt;your-key&gt;" --id gemini-coding-agent</code></pre></li>
   <li><b>Start the API</b> (it listens on <code>http://localhost:5080</code>):
@@ -157,7 +177,7 @@ npm start</code></pre></li>
 
 <h3 id="use-workspace">Workspaces</h3>
 <ol>
-  <li>In the sidebar under <b>Workspaces</b>, click <b>+</b> and enter the full path of a project folder (for example <code>D:\Projects\MyApi</code> or <code>/Users/me/code/my-api</code>). Your home folder and drive roots are refused.</li>
+  <li>In the sidebar under <b>Workspaces</b>, click <b>+</b> and enter the full path of a project folder. With Docker: <code>/workspaces/MyApi</code>; without Docker: for example <code>D:\Projects\MyApi</code> or <code>/Users/me/code/my-api</code>. Your home folder and drive roots are refused.</li>
   <li><b>Files</b> tab: browse the folder tree and open files read-only with line numbers.</li>
   <li><b>Search</b> tab: <i>Text</i> mode supports regex and match-case; <i>Meaning</i> mode finds code by description once the project is indexed.</li>
   <li>Secret files (<code>.env</code>, keys, certificates…), build folders (<code>bin</code>, <code>obj</code>, <code>node_modules</code>, <code>.git</code>) and binary files are hidden and blocked.</li>
@@ -371,7 +391,7 @@ npm start</code></pre></li>
   <tr><td>Knowledge</td><td><code>ProjectFiles</code>, <code>ProjectCodeChunks</code>, <code>ConversationSummaries</code> (vector columns)</td></tr>
   <tr><td>Cost</td><td><code>AIUsageRecords</code></td></tr>
 </table>
-<p>The schema is managed with EF Core migrations. Docker Compose runs <code>pgvector/pgvector:pg17</code> on <code>localhost:5432</code>.</p>
+<p>The schema is managed with EF Core migrations, applied automatically when the API starts in Docker. Docker Compose runs <code>pgvector/pgvector:pg17</code>, published on <code>127.0.0.1:5432</code>.</p>
 
 <h3 id="c-security">Security</h3>
 <ul>

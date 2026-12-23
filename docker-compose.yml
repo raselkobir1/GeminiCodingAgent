@@ -1,0 +1,66 @@
+# The whole app: `docker compose up -d`, then open http://localhost:8080.
+# Settings come from a .env file next to this file (see .env.example; .env is git-ignored).
+name: gemini-coding-agent
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gemini_agent
+      POSTGRES_USER: gemini_agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gemini_agent_dev}
+    ports:
+      # Bound to this computer only; also used when you run the API natively for development.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gemini_agent -d gemini_agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: gemini-coding-agent-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=gemini_agent;Username=gemini_agent;Password=${POSTGRES_PASSWORD:-gemini_agent_dev}"
+      Database__MigrateOnStartup: "true"
+      # Gemini, or Fake for the offline fake AI (no key needed).
+      AI__Provider: ${AI_PROVIDER:-Gemini}
+      Gemini__ApiKey: ${GEMINI_API_KEY:-}
+      AllowedHosts: "localhost;127.0.0.1"
+    volumes:
+      # App data: JWT signing key, attachments, undo snapshots.
+      - app-data:/data
+      # NuGet packages restored by the agent's dotnet commands.
+      - nuget-cache:/home/app/.nuget/packages
+      # ASP.NET Core data-protection keys.
+      - aspnet-keys:/home/app/.aspnet
+      # Your projects. Add workspaces in the app as /workspaces/<folder>.
+      - ${PROJECTS_DIR:-./workspaces}:/workspaces
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    image: gemini-coding-agent-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+
+volumes:
+  postgres-data:
+  app-data:
+  nuget-cache:
+  aspnet-keys:
