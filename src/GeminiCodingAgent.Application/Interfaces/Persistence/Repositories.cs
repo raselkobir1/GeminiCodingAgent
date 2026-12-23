@@ -39,9 +39,16 @@ public interface IMessageRepository
     void Add(Message message);
 }
 
+/// <summary>AI usage of one day, model and operation.</summary>
+public sealed record UsageRow(
+    DateOnly Day, string Model, string Operation, int Calls, long InputTokens, long OutputTokens, long ThinkingTokens, decimal? CostUsd);
+
 public interface IAIUsageRepository
 {
     void Add(AIUsageRecord record);
+
+    /// <summary>Usage of the user from <paramref name="fromUtc"/> (inclusive) to <paramref name="toUtc"/> (exclusive), grouped by day (UTC), model and operation.</summary>
+    Task<IReadOnlyList<UsageRow>> GetDailyAsync(Guid userId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);
 }
 
 public interface IWorkspaceRepository

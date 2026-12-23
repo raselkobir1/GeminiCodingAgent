@@ -275,3 +275,54 @@
 .danger-solid {
   background: #b42318;
 }
+
+.plan {
+  padding: 10px max(20px, calc((100% - 900px) / 2));
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+
+  header {
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  li {
+    display: flex;
+    gap: 8px;
+
+    &[data-status='done'] .text {
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+
+    &[data-status='in-progress'] .text {
+      font-weight: 600;
+    }
+  }
+
+  .box {
+    width: 14px;
+    text-align: center;
+  }
+}
+
+.profile {
+  text-transform: capitalize;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

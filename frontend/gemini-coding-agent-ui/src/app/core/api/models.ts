@@ -101,11 +101,17 @@ export interface ProblemDetails {
 /** Reads the problem body from an HttpClient error, if there is one. */
 export function errorMessage(error: unknown, fallback: string): string {
   const body = (error as { error?: unknown } | null)?.error;
-  return problemMessage(body && typeof body === 'object' ? (body as ProblemDetails) : null, fallback);
+  return problemMessage(
+    body && typeof body === 'object' ? (body as ProblemDetails) : null,
+    fallback,
+  );
 }
 
 /** Turns an API problem into one readable sentence. */
-export function problemMessage(problem: ProblemDetails | null | undefined, fallback: string): string {
+export function problemMessage(
+  problem: ProblemDetails | null | undefined,
+  fallback: string,
+): string {
   if (!problem) {
     return fallback;
   }
@@ -114,21 +120,21 @@ export function problemMessage(problem: ProblemDetails | null | undefined, fallb
 }
 
 export type AgentRunStatus =
-  | 'queued'
-  | 'running'
-  | 'awaiting-approval'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'timed-out';
+  'queued' | 'running' | 'awaiting-approval' | 'completed' | 'failed' | 'cancelled' | 'timed-out';
 
-export const FINISHED_STATUSES: readonly AgentRunStatus[] = ['completed', 'failed', 'cancelled', 'timed-out'];
+export const FINISHED_STATUSES: readonly AgentRunStatus[] = [
+  'completed',
+  'failed',
+  'cancelled',
+  'timed-out',
+];
 
 export interface AgentRunDto {
   id: string;
   workspaceId: string;
   task: string;
   model: string;
+  profile: string;
   status: AgentRunStatus;
   iterations: number;
   inputTokens: number;
@@ -139,9 +145,25 @@ export interface AgentRunDto {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
+  plan: PlanItemDto[];
 }
 
-export type AgentStepKind = 'task' | 'model-turn' | 'tool-result' | 'approval-requested' | 'approval-decided' | 'status';
+export type PlanStatus = 'pending' | 'in-progress' | 'done';
+
+export interface PlanItemDto {
+  text: string;
+  status: PlanStatus;
+}
+
+export interface AgentProfileDto {
+  name: string;
+  title: string;
+  description: string;
+  readOnly: boolean;
+}
+
+export type AgentStepKind =
+  'task' | 'model-turn' | 'tool-result' | 'approval-requested' | 'approval-decided' | 'status';
 
 export interface AgentStepDto {
   sequence: number;
@@ -262,4 +284,31 @@ export interface KnowledgeSearchResultDto {
   code: CodeHitDto[];
   conversations: ConversationHitDto[];
   workspaceIndexed: boolean;
+}
+
+// ---- Usage dashboard (Phase 7) ----
+
+export interface UsageTotalsDto {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  costUsd: number | null;
+}
+
+export interface UsageDayDto extends UsageTotalsDto {
+  day: string;
+}
+
+export interface UsageGroupDto extends UsageTotalsDto {
+  name: string;
+}
+
+export interface UsageSummaryDto {
+  from: string;
+  to: string;
+  totals: UsageTotalsDto;
+  days: UsageDayDto[];
+  models: UsageGroupDto[];
+  operations: UsageGroupDto[];
 }

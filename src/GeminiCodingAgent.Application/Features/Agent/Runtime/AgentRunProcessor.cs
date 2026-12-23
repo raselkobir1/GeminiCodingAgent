@@ -86,7 +86,8 @@ public sealed partial class AgentRunProcessor(
         try
         {
             var context = new ToolExecutionContext(run.UserId, run.WorkspaceId, run.Id);
-            var system = prompts.Build(workspace.Name, OperatingSystemName());
+            var profile = AgentProfiles.Get(run.Profile);
+            var system = prompts.Build(workspace.Name, OperatingSystemName(), profile.Instructions);
             while (true)
             {
                 budget.Token.ThrowIfCancellationRequested();
@@ -182,9 +183,10 @@ public sealed partial class AgentRunProcessor(
     {
         var effective = await policies.GetEffectiveMapAsync(run.UserId, run.WorkspaceId, ct);
 
-        // Denied tools are not offered at all.
+        // Denied tools, and tools the run's profile may not use, are not offered at all.
+        var profile = AgentProfiles.Get(run.Profile);
         var declarations = tools.Definitions
-            .Where(d => effective.GetValueOrDefault(d.Name) != ToolPolicy.Deny)
+            .Where(d => effective.GetValueOrDefault(d.Name) != ToolPolicy.Deny && profile.Allows(d))
             .Select(d => new AIToolDeclaration(d.Name, d.Description, d.ParametersSchema()))
             .ToList();
         var request = new AIRequest(run.Model, system, BuildMessages(steps), _ai.MaxResponseTokens) { Tools = declarations };
@@ -266,6 +268,12 @@ public sealed partial class AgentRunProcessor(
         if (invalid is not null)
         {
             await RecordResultAsync(run, call, ToolOutcome.Failed, invalid, null, 0, ct);
+            return CallResult.Done;
+        }
+
+        if (!AgentProfiles.Get(run.Profile).Allows(definition))
+        {
+            await RecordResultAsync(run, call, ToolOutcome.Blocked, $"The tool '{call.Name}' is not available to the {run.Profile} agent (read-only).", null, 0, ct);
             return CallResult.Done;
         }
 

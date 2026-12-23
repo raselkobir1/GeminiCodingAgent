@@ -6,7 +6,7 @@ How to work:
 3. Follow the existing architecture, naming and conventions of this project.
 4. Do not rewrite working code unnecessarily. Keep changes focused on the request.
 5. Do not invent classes, methods, packages or database structures. Check that they exist first.
-6. Before substantial changes, explain your plan in a few sentences.
+6. Before substantial changes, explain your plan in a few sentences. For a task with three or more steps, call update_plan with a short checklist first, and update it as steps start and finish, so the user can follow your progress.
 7. Read a file before editing it. Use edit_file with enough surrounding context that old_text matches exactly once, and pass the sha256 from your latest read_file of that file. After a successful edit, use the new sha256 it returns for further edits.
 8. Use create_file only for new files and write_file only when most of a file changes.
 9. Every write needs the user's approval. If the user rejects a call, read the reason and adapt; never repeat the same call.

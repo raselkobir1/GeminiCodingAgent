@@ -34,7 +34,9 @@ export function parseDiff(diff: string | null | undefined): DiffLine[] {
   selector: 'app-diff-view',
   template: `
     @if (lines().length) {
-      <pre class="diff"><code>@for (line of lines(); track $index) {<span [class]="line.kind">{{ line.text }}</span>
+      <pre
+        class="diff"
+      ><code>@for (line of lines(); track $index) {<span [class]="line.kind">{{ line.text }}</span>
 }</code></pre>
     } @else {
       <p class="empty">No changes.</p>
@@ -53,12 +55,32 @@ export function parseDiff(diff: string | null | undefined): DiffLine[] {
       overflow: auto;
       max-height: 480px;
     }
-    span { display: inline-block; min-width: 100%; padding: 0 10px; box-sizing: border-box; }
-    .add { background: rgba(46, 160, 67, 0.25); color: #aff5b4; }
-    .del { background: rgba(248, 81, 73, 0.25); color: #ffdcd7; }
-    .hunk { color: #79c0ff; }
-    .meta { color: #8b949e; font-weight: 600; }
-    .empty { font-size: 12px; opacity: 0.6; margin: 0; }
+    span {
+      display: inline-block;
+      min-width: 100%;
+      padding: 0 10px;
+      box-sizing: border-box;
+    }
+    .add {
+      background: rgba(46, 160, 67, 0.25);
+      color: #aff5b4;
+    }
+    .del {
+      background: rgba(248, 81, 73, 0.25);
+      color: #ffdcd7;
+    }
+    .hunk {
+      color: #79c0ff;
+    }
+    .meta {
+      color: #8b949e;
+      font-weight: 600;
+    }
+    .empty {
+      font-size: 12px;
+      opacity: 0.6;
+      margin: 0;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -18,7 +18,12 @@ export interface AgentStreamHandlers {
 export class AgentStreamService {
   private readonly auth = inject(AuthService);
 
-  async follow(runId: string, lastSequence: number, handlers: AgentStreamHandlers, signal: AbortSignal): Promise<void> {
+  async follow(
+    runId: string,
+    lastSequence: number,
+    handlers: AgentStreamHandlers,
+    signal: AbortSignal,
+  ): Promise<void> {
     let last = lastSequence;
     let failures = 0;
     while (!signal.aborted) {

@@ -64,6 +64,13 @@ public sealed partial class ChatManager(
                 nameof(request.AttachmentIds), $"At most {_attachments.MaxFilesPerMessage} files can be attached to one message.");
         }
 
+        var model = request.Mode?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "default" => _ai.Models.Default,
+            "deep" => _ai.Models.Deep,
+            _ => throw RequestValidationException.For(nameof(request.Mode), "Use 'default' or 'deep'."),
+        };
+
         var contextIds = request.ContextConversationIds?.Distinct().ToList() ?? [];
         if (contextIds.Count > knowledgeOptions.Value.MaxContextConversations)
         {
@@ -112,7 +119,7 @@ public sealed partial class ChatManager(
 
         var context = await memory.BuildContextAsync(userId, contextIds, conversationId, ct);
         var instruction = context is null ? _chat.SystemInstruction : _chat.SystemInstruction + "\n\n" + context;
-        var aiRequest = new AIRequest(_ai.Models.Default, instruction, aiMessages, _ai.MaxResponseTokens);
+        var aiRequest = new AIRequest(model, instruction, aiMessages, _ai.MaxResponseTokens);
         return new ChatTurn(conversation, userMessage, aiRequest);
     }
 

@@ -26,4 +26,30 @@ public sealed class AgentOptions
 
     /// <summary>How many runs (in different workspaces) may work at the same time.</summary>
     public int MaxConcurrentRuns { get; set; } = 2;
+
+    /// <summary>
+    /// "None" (default): commands run directly on this machine. "Docker": build/test/npm commands run in a
+    /// throw-away container that can only see the workspace folder (Phase 7, optional isolation).
+    /// </summary>
+    public string CommandIsolation { get; set; } = "None";
+
+    public ContainerOptions Container { get; set; } = new();
+}
+
+/// <summary>Settings for container-isolated commands.</summary>
+public sealed class ContainerOptions
+{
+    public string DotnetImage { get; set; } = "mcr.microsoft.com/dotnet/sdk:10.0";
+
+    public string NodeImage { get; set; } = "node:22";
+
+    /// <summary>Docker network: "none" blocks all network access (restore and npm install then fail), "bridge" allows it.</summary>
+    public string Network { get; set; } = "bridge";
+
+    public string Memory { get; set; } = "4g";
+
+    public string Cpus { get; set; } = "2";
+
+    /// <summary>Named volume for the NuGet package cache, so packages are not downloaded on every command. Empty: none.</summary>
+    public string NuGetCacheVolume { get; set; } = "gca-nuget-cache";
 }

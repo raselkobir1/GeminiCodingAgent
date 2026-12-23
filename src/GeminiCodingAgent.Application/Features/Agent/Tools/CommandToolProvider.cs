@@ -103,11 +103,13 @@ public sealed partial class CommandToolProvider(
         var workspace = await workspaces.GetOwnedAsync(context.UserId, context.WorkspaceId, ct);
         var plan = Plan(invocation.Name, invocation.Arguments, workspace);
         var timeout = TimeSpan.FromMinutes(Math.Max(1, options.Value.CommandTimeoutMinutes));
-        var spec = new ProcessSpec(plan.Executable, plan.Arguments, plan.WorkingDirectory)
-        {
-            Environment = plan.Executable == "dotnet" ? DotnetEnvironment : NpmEnvironment,
-            Timeout = timeout,
-        };
+        var environment = plan.Executable == "dotnet" ? DotnetEnvironment : NpmEnvironment;
+        var isolated = UsesContainers(options.Value);
+        var containerName = isolated ? "gca-" + Guid.NewGuid().ToString("N")[..16] : null;
+        var spec = isolated
+            ? ContainerSpec(plan, workspace.RootPath, environment, containerName!, options.Value.Container)
+            : new ProcessSpec(plan.Executable, plan.Arguments, plan.WorkingDirectory) { Environment = environment };
+        spec = spec with { Timeout = timeout };
 
         ProcessResult result;
         try
@@ -116,15 +118,83 @@ public sealed partial class CommandToolProvider(
         }
         catch (ProcessStartException)
         {
-            throw new ToolException($"'{plan.Executable}' is not installed or not on the PATH of the machine running the API.");
+            throw new ToolException(isolated
+                ? "Docker is not installed or not running, but Agent:CommandIsolation is set to Docker."
+                : $"'{plan.Executable}' is not installed or not on the PATH of the machine running the API.");
+        }
+        finally
+        {
+            if (containerName is not null)
+            {
+                // Stopping the docker CLI does not stop the container: remove it explicitly (no-op if it already exited).
+                await RemoveContainerAsync(containerName);
+            }
         }
 
-        var (text, data, failed) = CommandOutput.Format(plan.Display, result, workspace.RootPath, timeout);
+        var display = isolated ? plan.Display + " (in a container)" : plan.Display;
+        var (text, data, failed) = CommandOutput.Format(display, result, workspace.RootPath, timeout, isolated ? ContainerRoot : null);
         return new ToolResult(text, data)
         {
             IsFailure = failed,
             LogMessage = result.TimedOut ? "timed out" : $"exit code {result.ExitCode}",
         };
+    }
+
+    /// <summary>Where the workspace is mounted inside the container.</summary>
+    public const string ContainerRoot = "/workspace";
+
+    public static bool UsesContainers(AgentOptions agent) =>
+        string.Equals(agent.CommandIsolation, "Docker", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Wraps a command in <c>docker run</c> (Phase 7, optional isolation): only the workspace folder is mounted,
+    /// all Linux capabilities are dropped, privileges cannot be raised, and memory and CPU are limited.
+    /// </summary>
+    public static ProcessSpec ContainerSpec(
+        CommandPlan plan, string workspaceRoot, IReadOnlyDictionary<string, string> environment, string containerName, ContainerOptions container)
+    {
+        var relative = Path.GetRelativePath(workspaceRoot, plan.WorkingDirectory).Replace('\\', '/');
+        var workDir = relative is "." or "" ? ContainerRoot : ContainerRoot + "/" + relative;
+        var dotnet = plan.Executable == "dotnet";
+        var arguments = new List<string>
+        {
+            "run", "--rm", "--name", containerName,
+            "--network", container.Network,
+            "--memory", container.Memory,
+            "--cpus", container.Cpus,
+            "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges",
+            "--volume", $"{workspaceRoot}:{ContainerRoot}",
+            "--workdir", workDir,
+        };
+        if (dotnet && !string.IsNullOrWhiteSpace(container.NuGetCacheVolume))
+        {
+            arguments.AddRange(["--volume", $"{container.NuGetCacheVolume}:/root/.nuget/packages"]);
+        }
+
+        foreach (var (key, value) in environment)
+        {
+            arguments.AddRange(["--env", $"{key}={value}"]);
+        }
+
+        arguments.Add(dotnet ? container.DotnetImage : container.NodeImage);
+        arguments.Add(plan.Executable);
+        arguments.AddRange(plan.Arguments);
+        return new ProcessSpec("docker", arguments, plan.WorkingDirectory);
+    }
+
+    private async Task RemoveContainerAsync(string name)
+    {
+        try
+        {
+            await processes.RunAsync(
+                new ProcessSpec("docker", ["rm", "--force", name], Path.GetTempPath()) { Timeout = TimeSpan.FromSeconds(30) },
+                CancellationToken.None);
+        }
+        catch (ProcessStartException)
+        {
+            // Docker is gone; nothing to clean up.
+        }
     }
 
     /// <summary>Builds the fixed command for a call. Throws <see cref="ToolException"/> or <see cref="PathAccessDeniedException"/>.</summary>

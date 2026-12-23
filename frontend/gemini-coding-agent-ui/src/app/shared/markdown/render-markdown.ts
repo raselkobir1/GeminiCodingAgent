@@ -71,6 +71,7 @@ const extensionLanguages: Record<string, string> = {
 /** Highlights a whole file by its name. Unknown types are escaped plain text. */
 export function highlightFile(fileName: string, code: string): string {
   const lower = fileName.toLowerCase();
-  const ext = lower === 'dockerfile' ? 'dockerfile' : lower.includes('.') ? lower.split('.').pop()! : '';
+  const ext =
+    lower === 'dockerfile' ? 'dockerfile' : lower.includes('.') ? lower.split('.').pop()! : '';
   return highlight(code, extensionLanguages[ext] ?? ext).html;
 }

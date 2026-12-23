@@ -4,7 +4,10 @@ import { AgentStepDto } from '../api/models';
 import { AgentStreamService } from './agent-stream.service';
 
 function sse(...events: string[]): Response {
-  return new Response(events.join(''), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+  return new Response(events.join(''), {
+    status: 200,
+    headers: { 'Content-Type': 'text/event-stream' },
+  });
 }
 
 const step = (sequence: number, kind: string) =>
@@ -15,21 +18,36 @@ describe('AgentStreamService', () => {
 
   function setup(fetchMock: ReturnType<typeof vi.fn>): AgentStreamService {
     vi.stubGlobal('fetch', fetchMock);
-    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'login', children: [] }])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'login', children: [] }])],
+    });
     return TestBed.inject(AgentStreamService);
   }
 
   it('delivers steps and deltas until done', async () => {
-    const service = setup(vi.fn().mockResolvedValue(
-      sse(step(3, 'model-turn'), 'event: text-delta\ndata: {"text":"Hi"}\n\n', 'event: done\ndata: {"status":"completed"}\n\n'),
-    ));
+    const service = setup(
+      vi
+        .fn()
+        .mockResolvedValue(
+          sse(
+            step(3, 'model-turn'),
+            'event: text-delta\ndata: {"text":"Hi"}\n\n',
+            'event: done\ndata: {"status":"completed"}\n\n',
+          ),
+        ),
+    );
     const seen: string[] = [];
 
-    await service.follow('r1', 2, {
-      onStep: (s: AgentStepDto) => seen.push(`step:${s.sequence}`),
-      onDelta: (t) => seen.push(`delta:${t}`),
-      onDone: (status) => seen.push(`done:${status}`),
-    }, new AbortController().signal);
+    await service.follow(
+      'r1',
+      2,
+      {
+        onStep: (s: AgentStepDto) => seen.push(`step:${s.sequence}`),
+        onDelta: (t) => seen.push(`delta:${t}`),
+        onDone: (status) => seen.push(`done:${status}`),
+      },
+      new AbortController().signal,
+    );
 
     expect(seen).toEqual(['step:3', 'delta:Hi', 'done:completed']);
   });
@@ -39,11 +57,18 @@ describe('AgentStreamService', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(sse(step(5, 'tool-result')))
-      .mockResolvedValueOnce(sse(step(6, 'status'), 'event: done\ndata: {"status":"awaiting-approval"}\n\n'));
+      .mockResolvedValueOnce(
+        sse(step(6, 'status'), 'event: done\ndata: {"status":"awaiting-approval"}\n\n'),
+      );
     const service = setup(fetchMock);
     const steps: number[] = [];
 
-    const done = service.follow('r1', 4, { onStep: (s) => steps.push(s.sequence), onDelta: () => {}, onDone: () => {} }, new AbortController().signal);
+    const done = service.follow(
+      'r1',
+      4,
+      { onStep: (s) => steps.push(s.sequence), onDelta: () => {}, onDone: () => {} },
+      new AbortController().signal,
+    );
     await vi.runAllTimersAsync();
     await done;
     vi.useRealTimers();

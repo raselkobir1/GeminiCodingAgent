@@ -66,6 +66,10 @@ Safety rules that always apply, whatever the tool permissions say: the agent can
 
 **Build and test.** The agent can run `dotnet build`, `dotnet test`, `dotnet restore`, `dotnet format` and `npm ci`, `npm install`, `npm run build`, `npm test`. It does this after changing code, reads the compiler errors or failed tests, fixes them and runs the command again. These are the only commands it can run; it can fill in only a project path inside the workspace, Debug/Release and a test filter. npm never runs install scripts. Each command asks for approval by default, with a warning and the run's changes so far, because **building or testing runs the project's own code**: only use workspaces you trust. Commands stop after `Agent:CommandTimeoutMinutes` (default 5), and stopping a run stops the whole process tree. `dotnet` (and `npm` for front-end projects) must be installed on the machine running the API.
 
+**Plans, agent kinds and deep mode.** For longer tasks the agent keeps a short checklist (its `update_plan` tool), shown at the top of the run page and updated as it works. When starting a task you can pick the **Agent**: *General*; *Reviewer*, which reads the code and reports findings with `path:line` and severity but cannot change files or run commands; or *Tester*, which focuses on writing and running tests. **Model: Deep** uses the stronger model (`AI:Models:Deep`, paid tier); chat has the same switch (**Deep** next to Send). The **Tasks** page (sidebar) lists runs of all workspaces with their status, plan progress and cost. Up to `Agent:MaxConcurrentRuns` (2) run at the same time, one per workspace.
+
+**Optional container isolation.** Set `Agent:CommandIsolation` to `Docker` to run build, test and npm commands in a throw-away container (`mcr.microsoft.com/dotnet/sdk:10.0` or `node:22`) that can see only the workspace folder, with all Linux capabilities dropped, no privilege escalation, and memory and CPU limits (`Agent:Container`). Network access stays on by default, because restore and npm install need it. Set `Agent:Container:Network` to `none` to block it. NuGet packages are cached in a Docker volume. Docker must be installed and running. This limits what a malicious build script can reach; it does not make untrusted code safe to run on a machine you care about.
+
 With the offline fake AI you can try the flow without a key: each line `call: tool_name {json}` in the task becomes one tool call, for example `call: read_file {"path":"README.md"}`.
 
 ### MCP tool server
@@ -95,6 +99,10 @@ Indexing and summaries call the Gemini API and count toward your usage. Settings
 
 Use the 📎 button in the chat box to attach up to 5 files (10 MB each): code and text files, PNG/JPEG/WebP images, and PDFs. Secret files are refused. Attachments are stored under the app's data folder, not in your project.
 
+### Usage and cost
+
+The **Usage** page (sidebar) shows AI calls, tokens and estimated cost for the last 7, 30 or 90 days: per day (chart or table), per model and per kind of call (chat, agent, summary, embedding). Costs come from the price table under `AI:Pricing` and are estimates. Calls to models without a price show no cost.
+
 ### Gemini models
 
 Configured in `src/GeminiCodingAgent.WebAPI/appsettings.json` under `AI:Models`. The default chat model is `gemini-helium` (free tier, supports function calling). On the free tier, Google may use your prompts to improve its products — don't send proprietary code until you are on the paid tier.
@@ -106,6 +114,12 @@ dotnet test tests/GeminiCodingAgent.UnitTests          # fast, no dependencies
 dotnet test tests/GeminiCodingAgent.IntegrationTests   # needs Docker (starts its own PostgreSQL container)
 
 cd frontend/gemini-coding-agent-ui && npm test -- --watch=false
+```
+
+**Live evaluation against Gemini** (makes paid API calls). Scenarios: fix a compile error and verify it with a build; a reviewer finds a planted bug; find code by meaning with the index. They check results (files, build output, cited files), not wording, and are skipped unless `GEMINI_API_KEY` is set:
+
+```bash
+GEMINI_API_KEY=<key> dotnet test tests/GeminiCodingAgent.IntegrationTests --filter Category=LiveAI
 ```
 
 ## Project layout
@@ -135,4 +149,4 @@ docs/                                 Technical specification
 4. ~~Command execution and verification~~
 5. ~~MCP~~
 6. ~~RAG and project memory~~
-7. Advanced agent experience
+7. ~~Advanced agent experience~~

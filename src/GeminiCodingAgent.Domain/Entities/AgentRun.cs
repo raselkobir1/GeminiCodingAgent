@@ -7,17 +7,20 @@ namespace GeminiCodingAgent.Domain.Entities;
 public sealed class AgentRun : Entity
 {
     public const int MaxTaskLength = 20_000;
+    public const int MaxPlanLength = 4000;
+    public const int MaxProfileLength = 30;
 
     private AgentRun()
     {
     }
 
-    public AgentRun(Guid userId, Guid workspaceId, string task, string model, DateTime nowUtc)
+    public AgentRun(Guid userId, Guid workspaceId, string task, string model, DateTime nowUtc, string profile = "general")
     {
         UserId = userId;
         WorkspaceId = workspaceId;
         Task = task;
         Model = model;
+        Profile = profile;
         Status = AgentRunStatus.Queued;
         CreatedAt = nowUtc;
         UpdatedAt = nowUtc;
@@ -30,6 +33,12 @@ public sealed class AgentRun : Entity
     public string Task { get; private set; } = string.Empty;
 
     public string Model { get; private set; } = string.Empty;
+
+    /// <summary>The kind of agent (Phase 7): "general", "reviewer" (read-only) or "tester".</summary>
+    public string Profile { get; private set; } = "general";
+
+    /// <summary>The agent's current plan as a Markdown checklist (set with the update_plan tool).</summary>
+    public string? Plan { get; private set; }
 
     public AgentRunStatus Status { get; private set; }
 
@@ -83,6 +92,13 @@ public sealed class AgentRun : Entity
         SetStatus(status, nowUtc);
         Error = error;
         CompletedAt = nowUtc;
+    }
+
+    public void SetPlan(string plan, DateTime nowUtc)
+    {
+        var trimmed = (plan ?? string.Empty).Trim();
+        Plan = trimmed.Length == 0 ? null : trimmed.Length <= MaxPlanLength ? trimmed : trimmed[..MaxPlanLength];
+        UpdatedAt = nowUtc;
     }
 
     public void AddActiveTime(TimeSpan elapsed) => ActiveMilliseconds += (long)elapsed.TotalMilliseconds;

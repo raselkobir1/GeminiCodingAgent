@@ -16,7 +16,13 @@ import { Router } from '@angular/router';
 import { ATTACHMENT_ACCEPT, AttachmentApiService } from '../../core/api/attachment-api.service';
 import { ConversationApiService } from '../../core/api/conversation-api.service';
 import { KnowledgeApiService } from '../../core/api/knowledge-api.service';
-import { AttachmentDto, ConversationHitDto, MessageRole, MessageStatus, errorMessage } from '../../core/api/models';
+import {
+  AttachmentDto,
+  ConversationHitDto,
+  MessageRole,
+  MessageStatus,
+  errorMessage,
+} from '../../core/api/models';
 import { ConversationStore } from '../../core/state/conversation.store';
 import { ChatRequestError, ChatStreamService, Usage } from '../../core/chat/chat-stream.service';
 import { MarkdownComponent } from '../../shared/markdown/markdown.component';
@@ -71,6 +77,8 @@ export class ChatPageComponent implements OnDestroy {
   protected readonly contextResults = signal<ConversationHitDto[] | null>(null);
   protected readonly contextError = signal<string | null>(null);
   protected contextQuery = '';
+  /** Deep mode uses the stronger (paid) model for the next messages (Phase 7). */
+  protected readonly deep = signal(false);
 
   /** Conversation ID from the route (/chat/:id), bound by withComponentInputBinding. */
   readonly id = input<string | undefined>();
@@ -80,7 +88,9 @@ export class ChatPageComponent implements OnDestroy {
   protected readonly sending = signal(false);
   protected readonly pageError = signal<string | null>(null);
   protected readonly files = signal<PendingFile[]>([]);
-  protected readonly uploading = computed(() => this.files().some((f) => !f.attachment && !f.error));
+  protected readonly uploading = computed(() =>
+    this.files().some((f) => !f.attachment && !f.error),
+  );
   protected draft = '';
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
@@ -200,13 +210,15 @@ export class ChatPageComponent implements OnDestroy {
           this.abort.signal,
           attachments.map((a) => a.id),
           this.context().map((c) => c.id),
+          this.deep() ? 'deep' : 'default',
         );
         patch((m) => (m.status === 'streaming' ? { ...m, status: 'interrupted' } : m));
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') {
           patch((m) => ({ ...m, status: 'interrupted' }));
         } else {
-          const message = e instanceof ChatRequestError ? e.message : 'The connection to the server was lost.';
+          const message =
+            e instanceof ChatRequestError ? e.message : 'The connection to the server was lost.';
           patch((m) => ({ ...m, status: 'failed', error: message }));
         }
       }
@@ -254,7 +266,10 @@ export class ChatPageComponent implements OnDestroy {
   }
 
   protected addContext(hit: ConversationHitDto): void {
-    if (this.context().length >= MAX_CONTEXT || this.context().some((c) => c.id === hit.conversationId)) {
+    if (
+      this.context().length >= MAX_CONTEXT ||
+      this.context().some((c) => c.id === hit.conversationId)
+    ) {
       return;
     }
     this.context.update((list) => [...list, { id: hit.conversationId, title: hit.title }]);
@@ -285,7 +300,12 @@ export class ChatPageComponent implements OnDestroy {
       if (this.id() !== id) {
         return; // the user switched conversations meanwhile
       }
-      this.messages.set(messages.map((m) => ({ ...m, error: m.status === 'failed' ? 'The answer failed.' : undefined })));
+      this.messages.set(
+        messages.map((m) => ({
+          ...m,
+          error: m.status === 'failed' ? 'The answer failed.' : undefined,
+        })),
+      );
       this.scrollToBottom();
     } catch {
       this.messages.set([]);

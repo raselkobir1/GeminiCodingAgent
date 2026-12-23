@@ -7,6 +7,7 @@ using GeminiCodingAgent.Application.Features.Auth;
 using GeminiCodingAgent.Application.Features.Chat;
 using GeminiCodingAgent.Application.Features.Conversations;
 using GeminiCodingAgent.Application.Features.Knowledge;
+using GeminiCodingAgent.Application.Features.Usage;
 using GeminiCodingAgent.Application.Features.Workspaces;
 using GeminiCodingAgent.Application.Security;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<IToolProvider, WorkspaceToolProvider>();
         services.AddScoped<IToolProvider, GitToolProvider>();
         services.AddScoped<IToolProvider, CommandToolProvider>();
+        services.AddScoped<IToolProvider, PlanToolProvider>();
         services.AddScoped<IRunDiffSource>(sp => sp.GetRequiredService<ChangeSetManager>());
         services.AddScoped(sp => new ToolRegistry(
             sp.GetServices<IToolProvider>(), sp.GetService<Features.Agent.Tools.Mcp.IMcpToolHost>(), sp.GetRequiredService<WorkspaceManager>()));
@@ -54,6 +56,9 @@ public static class DependencyInjection
         services.AddScoped<KnowledgeManager>();
         services.AddScoped<ConversationMemory>();
         services.AddScoped<IToolProvider, KnowledgeToolProvider>();
+
+        // Advanced agent experience (Phase 7)
+        services.AddScoped<UsageManager>();
         return services;
     }
 }

@@ -1112,6 +1112,16 @@ Build incrementally. One phase per GitHub milestone; each phase merges through p
 
 **Deliverable:** A more capable personal AI development environment.
 
+**Status:** implemented on branch `phase-7/advanced-agent` (227 backend unit tests; 47 integration tests plus 3 live Gemini evaluations that skip without a key; 35 frontend tests). Decisions made while building:
+- *Task planning:* an `update_plan` tool (Read risk, runs in the API) takes the whole plan as a Markdown checklist (`- [ ]` to do, `- [>]` in progress, `- [x]` done, at most 20 steps). The plan is stored on the run (`AgentRuns.Plan`) and returned in `AgentRunDto.Plan`. The run page shows it live from the latest `update_plan` result. The system prompt asks for a plan on tasks with three or more steps.
+- *Multiple tasks:* the Tasks page lists runs of all workspaces (`GET /api/agent/tasks` without `workspaceId`) and refreshes while any is active. Concurrency is unchanged: `Agent:MaxConcurrentRuns` (2) across workspaces, one active run per workspace.
+- *Usage dashboard:* `GET /api/usage?from=&to=` (UTC days, inclusive, at most 366, default the last 30) returns totals, every day of the range (also empty days), and groups by model and by operation, from `AIUsageRecords`. Cost is null when no price is configured for the model. The page shows stat tiles, a tokens-per-day column chart (one series, hover/focus tooltip, table view) and the two group tables.
+- *Deep mode:* agent tasks already accepted `mode: deep`; chat messages accept it too (`SendMessageRequest.Mode`) and use `AI:Models:Deep`.
+- *Specialised agents:* profiles `general`, `reviewer` and `tester` (`CreateAgentTaskRequest.Profile`, `GET /api/agent/profiles`). A profile adds instructions to the system prompt and can limit tools: the reviewer is offered only Read tools, and a call to any other tool is recorded as Blocked without asking the user. Policies and approvals still apply on top.
+- *Container isolation (optional):* `Agent:CommandIsolation = Docker` wraps the fixed command in `docker run --rm` with only the workspace mounted at `/workspace`, `--cap-drop ALL`, `no-new-privileges`, memory/CPU limits, a configurable network (`bridge` by default because restore needs it) and a NuGet cache volume. The container is removed with `docker rm --force` after the command, also on timeout or cancel, because stopping the docker CLI does not stop the container. Paths in the output are shown relative to the workspace. Not tested end to end in CI (needs Docker on the runner); the command construction is unit-tested.
+- *Automated evaluation:* `LiveAgentEvals` (trait `Category=LiveAI`) runs scenarios against the real Gemini API when `GEMINI_API_KEY` is set and checks outcomes, not wording.
+- *Not done:* Redis caching (not needed for a single user), and older-turn summarization within a run (see Phase 3).
+
 ---
 
 # 18. Testing Strategy

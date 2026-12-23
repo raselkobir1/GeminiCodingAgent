@@ -23,7 +23,10 @@ export class ConversationStore {
   }
 
   add(conversation: ConversationDto): void {
-    this.conversations.update((list) => [conversation, ...list.filter((c) => c.id !== conversation.id)]);
+    this.conversations.update((list) => [
+      conversation,
+      ...list.filter((c) => c.id !== conversation.id),
+    ]);
   }
 
   /** Moves a conversation to the top with its latest title. */
@@ -33,7 +36,10 @@ export class ConversationStore {
       if (!existing) {
         return list;
       }
-      return [{ ...existing, title, updatedAt: new Date().toISOString() }, ...list.filter((c) => c.id !== id)];
+      return [
+        { ...existing, title, updatedAt: new Date().toISOString() },
+        ...list.filter((c) => c.id !== id),
+      ];
     });
   }
 

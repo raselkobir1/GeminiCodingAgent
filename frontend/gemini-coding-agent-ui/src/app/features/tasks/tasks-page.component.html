@@ -1,0 +1,68 @@
+<header class="header">
+  <div>
+    <h1>Tasks</h1>
+    <p class="muted small">
+      Agent runs in all workspaces. Up to two run at the same time; each workspace runs one at a
+      time.
+    </p>
+  </div>
+  <div class="filters" role="group" aria-label="Show">
+    <button [class.active]="filter() === 'all'" (click)="filter.set('all')">All</button>
+    <button [class.active]="filter() === 'active'" (click)="filter.set('active')">
+      Active ({{ activeCount() }})
+    </button>
+    <button [class.active]="filter() === 'finished'" (click)="filter.set('finished')">
+      Finished
+    </button>
+    <button class="secondary" (click)="refresh()">Refresh</button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error banner">{{ error() }}</p>
+}
+
+<div class="list">
+  <table>
+    <thead>
+      <tr>
+        <th>Task</th>
+        <th>Workspace</th>
+        <th>Agent</th>
+        <th>Status</th>
+        <th>Plan</th>
+        <th class="num">Cost</th>
+        <th>Started</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (run of visible(); track run.id) {
+        <tr>
+          <td class="task">
+            <a [routerLink]="['/workspaces', run.workspaceId, 'runs', run.id]" [title]="run.task">{{
+              run.task.split('\n')[0]
+            }}</a>
+          </td>
+          <td>{{ workspaceName(run.workspaceId) }}</td>
+          <td class="cap">{{ run.profile }}</td>
+          <td>
+            <span class="status" [attr.data-status]="run.status">{{
+              statusLabel(run.status)
+            }}</span>
+          </td>
+          <td>{{ planProgress(run) ?? '–' }}</td>
+          <td class="num">{{ run.costUsd === null ? '–' : '$' + run.costUsd.toFixed(4) }}</td>
+          <td class="muted">{{ run.createdAt.slice(0, 16).replace('T', ' ') }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="muted empty">
+            {{
+              loaded() ? 'No tasks here. Start one from a workspace\u2019s Agent tab.' : 'Loading…'
+            }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

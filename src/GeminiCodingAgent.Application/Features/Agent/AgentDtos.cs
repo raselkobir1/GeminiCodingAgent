@@ -3,14 +3,18 @@ using GeminiCodingAgent.Domain.Entities;
 
 namespace GeminiCodingAgent.Application.Features.Agent;
 
-/// <summary><paramref name="Mode"/>: "default" or "deep" (the stronger model).</summary>
-public sealed record CreateAgentTaskRequest(Guid WorkspaceId, string Task, string? Mode = null);
+/// <summary>
+/// <paramref name="Mode"/>: "default" or "deep" (the stronger model).
+/// <paramref name="Profile"/>: "general" (default), "reviewer" (read-only) or "tester".
+/// </summary>
+public sealed record CreateAgentTaskRequest(Guid WorkspaceId, string Task, string? Mode = null, string? Profile = null);
 
 public sealed record AgentRunDto(
     Guid Id,
     Guid WorkspaceId,
     string Task,
     string Model,
+    string Profile,
     string Status,
     int Iterations,
     long InputTokens,
@@ -20,7 +24,11 @@ public sealed record AgentRunDto(
     Guid? ChangeSetId,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    DateTime? CompletedAt);
+    DateTime? CompletedAt)
+{
+    /// <summary>The agent's checklist (update_plan), empty when it has none.</summary>
+    public IReadOnlyList<Tools.PlanItemDto> Plan { get; init; } = [];
+}
 
 public sealed record AgentStepDto(
     int Sequence,
@@ -54,6 +62,7 @@ public static class AgentMapping
         run.WorkspaceId,
         run.Task,
         run.Model,
+        run.Profile,
         AgentNames.Of(run.Status),
         run.Iterations,
         run.InputTokens,
@@ -63,7 +72,10 @@ public static class AgentMapping
         changeSetId,
         run.CreatedAt,
         run.UpdatedAt,
-        run.CompletedAt);
+        run.CompletedAt)
+    {
+        Plan = Tools.PlanToolProvider.Parse(run.Plan),
+    };
 
     public static AgentStepDto ToDto(AgentStep step) => new(
         step.Sequence,

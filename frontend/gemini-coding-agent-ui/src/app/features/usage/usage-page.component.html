@@ -1,0 +1,189 @@
+<header class="header">
+  <div>
+    <h1>Usage and cost</h1>
+    <p class="muted small">
+      All AI calls: chat, agent, summaries and embeddings. Costs are estimates from the price table
+      in the settings.
+    </p>
+  </div>
+  <div class="filters" role="group" aria-label="Time range">
+    @for (days of ranges; track days) {
+      <button [class.active]="range() === days" (click)="load(days)">Last {{ days }} days</button>
+    }
+  </div>
+</header>
+
+@if (error()) {
+  <p class="error banner">{{ error() }}</p>
+}
+
+@if (summary(); as s) {
+  <div class="content">
+    <section class="tiles">
+      <div class="tile">
+        <span class="label">AI calls</span>
+        <span class="value">{{ s.totals.calls.toLocaleString() }}</span>
+      </div>
+      <div class="tile">
+        <span class="label">Input tokens</span>
+        <span class="value">{{ formatTokens(s.totals.inputTokens) }}</span>
+      </div>
+      <div class="tile">
+        <span class="label">Output tokens</span>
+        <span class="value">{{
+          formatTokens(s.totals.outputTokens + s.totals.thinkingTokens)
+        }}</span>
+        @if (s.totals.thinkingTokens) {
+          <span class="note">incl. {{ formatTokens(s.totals.thinkingTokens) }} thinking</span>
+        }
+      </div>
+      <div class="tile">
+        <span class="label">Estimated cost</span>
+        <span class="value">{{ cost(s.totals.costUsd) }}</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Tokens per day</h2>
+        <button class="link" (click)="showTable.set(!showTable())">
+          {{ showTable() ? 'Show chart' : 'Show as table' }}
+        </button>
+      </div>
+
+      @if (showTable()) {
+        <table>
+          <thead>
+            <tr>
+              <th>Day (UTC)</th>
+              <th class="num">Calls</th>
+              <th class="num">Input</th>
+              <th class="num">Output</th>
+              <th class="num">Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of s.days; track d.day) {
+              <tr>
+                <td>{{ d.day }}</td>
+                <td class="num">{{ d.calls }}</td>
+                <td class="num">{{ d.inputTokens.toLocaleString() }}</td>
+                <td class="num">{{ (d.outputTokens + d.thinkingTokens).toLocaleString() }}</td>
+                <td class="num">{{ cost(d.costUsd) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else if (chart(); as c) {
+        <div class="chart" (mouseleave)="hovered.set(null)">
+          <svg
+            [attr.viewBox]="'0 0 ' + c.width + ' ' + c.height"
+            role="img"
+            aria-label="Tokens per day"
+          >
+            @for (t of c.ticks; track $index) {
+              <line
+                class="grid"
+                [attr.x1]="c.plotLeft"
+                [attr.x2]="c.plotRight"
+                [attr.y1]="t.y"
+                [attr.y2]="t.y"
+              />
+              <text class="tick" [attr.x]="c.plotLeft - 6" [attr.y]="t.y + 4" text-anchor="end">
+                {{ t.label }}
+              </text>
+            }
+            <line
+              class="axis"
+              [attr.x1]="c.plotLeft"
+              [attr.x2]="c.plotRight"
+              [attr.y1]="c.baseline"
+              [attr.y2]="c.baseline"
+            />
+            @for (b of c.bars; track b.day.day; let i = $index) {
+              @if (b.path) {
+                <path class="bar" [class.dim]="hovered() && hovered() !== b" [attr.d]="b.path" />
+              }
+              @if (i % c.labelEvery === 0) {
+                <text
+                  class="tick"
+                  [attr.x]="b.bandX + b.bandWidth / 2"
+                  [attr.y]="c.baseline + 16"
+                  text-anchor="middle"
+                >
+                  {{ dayLabel(b.day.day) }}
+                </text>
+              }
+              <rect
+                class="hit"
+                [attr.x]="b.bandX"
+                [attr.y]="c.plotTop"
+                [attr.width]="b.bandWidth"
+                [attr.height]="c.baseline - c.plotTop"
+                tabindex="0"
+                [attr.aria-label]="barLabel(b)"
+                (mouseenter)="hovered.set(b)"
+                (focus)="hovered.set(b)"
+                (blur)="hovered.set(null)"
+              />
+            }
+          </svg>
+          @if (hovered(); as h) {
+            <div class="tooltip" [style.left.%]="tooltipLeft(h, c.width)" role="status">
+              <strong>{{ dayLabel(h.day.day) }}</strong>
+              <span>{{ h.tokens.toLocaleString() }} tokens</span>
+              <span class="muted"
+                >{{ h.day.inputTokens.toLocaleString() }} in ·
+                {{ (h.day.outputTokens + h.day.thinkingTokens).toLocaleString() }} out</span
+              >
+              <span class="muted"
+                >{{ h.day.calls }} call{{ h.day.calls === 1 ? '' : 's' }} ·
+                {{ cost(h.day.costUsd) }}</span
+              >
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <div class="groups">
+      <section class="card">
+        <h2>By model</h2>
+        <ng-container *ngTemplateOutlet="groupTable; context: { $implicit: s.models }" />
+      </section>
+      <section class="card">
+        <h2>By kind of call</h2>
+        <ng-container *ngTemplateOutlet="groupTable; context: { $implicit: s.operations }" />
+      </section>
+    </div>
+  </div>
+} @else if (!error()) {
+  <p class="muted placeholder">Loading…</p>
+}
+
+<ng-template #groupTable let-groups>
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th class="num">Calls</th>
+        <th class="num">Tokens</th>
+        <th class="num">Cost</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (g of groups; track g.name) {
+        <tr>
+          <td>{{ g.name }}</td>
+          <td class="num">{{ g.calls.toLocaleString() }}</td>
+          <td class="num">{{ formatTokens(totalTokens(g)) }}</td>
+          <td class="num">{{ cost(g.costUsd) }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4" class="muted">No usage in this period.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</ng-template>

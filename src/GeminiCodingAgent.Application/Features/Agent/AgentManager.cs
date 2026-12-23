@@ -43,13 +43,14 @@ public sealed class AgentManager(
             _ => throw RequestValidationException.For(nameof(request.Mode), "Use 'default' or 'deep'."),
         };
 
+        var profile = AgentProfiles.Normalize(request.Profile);
         var workspace = await workspaces.GetOwnedAsync(userId, request.WorkspaceId, ct);
         if (await runs.HasActiveRunAsync(workspace.Id, ct))
         {
             throw new ConflictException("This workspace already has an active agent run. Finish or cancel it first.");
         }
 
-        var run = new AgentRun(userId, workspace.Id, task, model, Now());
+        var run = new AgentRun(userId, workspace.Id, task, model, Now(), profile);
         runs.Add(run);
         recorder.Add(run, AgentStepKind.Task, text: task);
         recorder.AddStatus(run);

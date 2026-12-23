@@ -25,7 +25,12 @@ export interface TreeItem {
               }
             </button>
             @if (item.expanded && item.children) {
-              <app-file-tree [items]="item.children" [selected]="selected()" (toggle)="toggle.emit($event)" (open)="open.emit($event)" />
+              <app-file-tree
+                [items]="item.children"
+                [selected]="selected()"
+                (toggle)="toggle.emit($event)"
+                (open)="open.emit($event)"
+              />
             }
           } @else {
             <button
@@ -43,17 +48,45 @@ export interface TreeItem {
     </ul>
   `,
   styles: `
-    .tree { list-style: none; margin: 0; padding-left: 14px; }
-    :host > .tree { padding-left: 4px; }
-    .row {
-      display: block; width: 100%; text-align: left; background: none; border: none; color: inherit;
-      padding: 3px 6px; border-radius: 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    .tree {
+      list-style: none;
+      margin: 0;
+      padding-left: 14px;
     }
-    .row:hover { background: var(--hover, #eef0f4); }
-    .selected { background: var(--accent-soft, #e3e8ff); }
-    .disabled { opacity: 0.45; cursor: default; }
-    .caret { display: inline-block; width: 12px; }
-    .muted { opacity: 0.6; }
+    :host > .tree {
+      padding-left: 4px;
+    }
+    .row {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      color: inherit;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row:hover {
+      background: var(--hover, #eef0f4);
+    }
+    .selected {
+      background: var(--accent-soft, #e3e8ff);
+    }
+    .disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .caret {
+      display: inline-block;
+      width: 12px;
+    }
+    .muted {
+      opacity: 0.6;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

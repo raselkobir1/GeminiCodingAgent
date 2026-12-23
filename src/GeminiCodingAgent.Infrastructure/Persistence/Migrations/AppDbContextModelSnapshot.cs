@@ -126,6 +126,17 @@ namespace GeminiCodingAgent.Infrastructure.Persistence.Migrations
                     b.Property<long>("OutputTokens")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("Plan")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("Profile")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("general");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
