@@ -29,11 +29,7 @@ export class SseParser {
 
       if (line === '') {
         if (this.data.length > 0) {
-          messages.push({
-            event: this.event || 'message',
-            data: this.data.join('\n'),
-            id: this.id,
-          });
+          messages.push({ event: this.event || 'message', data: this.data.join('\n'), id: this.id });
         }
         this.event = '';
         this.data = [];

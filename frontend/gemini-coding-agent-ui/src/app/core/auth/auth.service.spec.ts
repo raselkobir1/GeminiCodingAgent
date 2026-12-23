@@ -8,11 +8,7 @@ describe('AuthService', () => {
   beforeEach(() => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([{ path: 'login', children: [] }]),
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'login', children: [] }])],
     });
   });
 
@@ -40,11 +36,7 @@ describe('AuthService', () => {
   it('ignores an expired stored session', () => {
     sessionStorage.setItem(
       SESSION_STORAGE_KEY,
-      JSON.stringify({
-        token: 'old',
-        expiresAt: new Date(Date.now() - 1000).toISOString(),
-        user: { id: '1', username: 'x' },
-      }),
+      JSON.stringify({ token: 'old', expiresAt: new Date(Date.now() - 1000).toISOString(), user: { id: '1', username: 'x' } }),
     );
     const auth = TestBed.inject(AuthService);
     expect(auth.isAuthenticated()).toBe(false);

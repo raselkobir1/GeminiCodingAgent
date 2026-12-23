@@ -8,9 +8,7 @@ describe('KnowledgeApiService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     api = TestBed.inject(KnowledgeApiService);
     http = TestBed.inject(HttpTestingController);
   });
@@ -32,12 +30,7 @@ describe('KnowledgeApiService', () => {
   it('searches by meaning with scope and workspace', async () => {
     const result = api.search('where are orders saved', 'code', 'w1', 5);
     const req = http.expectOne('/api/knowledge/search');
-    expect(req.request.body).toEqual({
-      query: 'where are orders saved',
-      scope: 'code',
-      workspaceId: 'w1',
-      limit: 5,
-    });
+    expect(req.request.body).toEqual({ query: 'where are orders saved', scope: 'code', workspaceId: 'w1', limit: 5 });
     req.flush({ code: [], conversations: [], workspaceIndexed: true });
     expect((await result).workspaceIndexed).toBe(true);
   });

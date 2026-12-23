@@ -36,19 +36,11 @@ export class AuthService {
   }
 
   async login(username: string, password: string): Promise<void> {
-    this.store(
-      await firstValueFrom(
-        this.http.post<LoginResponse>('/api/auth/login', { username, password }),
-      ),
-    );
+    this.store(await firstValueFrom(this.http.post<LoginResponse>('/api/auth/login', { username, password })));
   }
 
   async setup(username: string, password: string): Promise<void> {
-    this.store(
-      await firstValueFrom(
-        this.http.post<LoginResponse>('/api/auth/setup', { username, password }),
-      ),
-    );
+    this.store(await firstValueFrom(this.http.post<LoginResponse>('/api/auth/setup', { username, password })));
   }
 
   logout(): void {
@@ -57,11 +49,7 @@ export class AuthService {
   }
 
   private store(response: LoginResponse): void {
-    const value: StoredSession = {
-      token: response.accessToken,
-      expiresAt: response.expiresAt,
-      user: response.user,
-    };
+    const value: StoredSession = { token: response.accessToken, expiresAt: response.expiresAt, user: response.user };
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(value));
     this.session.set(value);
   }

@@ -4,12 +4,7 @@ import { ConversationDto } from '../api/models';
 import { ConversationStore } from './conversation.store';
 
 function conversation(id: string, title: string): ConversationDto {
-  return {
-    id,
-    title,
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-  } as ConversationDto;
+  return { id, title, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' } as ConversationDto;
 }
 
 describe('ConversationStore', () => {
@@ -22,9 +17,7 @@ describe('ConversationStore', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    TestBed.configureTestingModule({
-      providers: [{ provide: ConversationApiService, useValue: api }],
-    });
+    TestBed.configureTestingModule({ providers: [{ provide: ConversationApiService, useValue: api }] });
     store = TestBed.inject(ConversationStore);
   });
 
@@ -45,10 +38,7 @@ describe('ConversationStore', () => {
   it('moves a touched conversation to the top with its new title', () => {
     store.conversations.set([conversation('a', 'A'), conversation('b', 'B')]);
     store.touch('b', 'Better title');
-    expect(store.conversations().map((c) => `${c.id}:${c.title}`)).toEqual([
-      'b:Better title',
-      'a:A',
-    ]);
+    expect(store.conversations().map((c) => `${c.id}:${c.title}`)).toEqual(['b:Better title', 'a:A']);
   });
 
   it('adds without duplicates and removes', async () => {

@@ -22,9 +22,7 @@ describe('renderMarkdown', () => {
   });
 
   it('escapes all special characters', () => {
-    expect(escapeHtml(`<a href="x">'&'</a>`)).toBe(
-      '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;',
-    );
+    expect(escapeHtml(`<a href="x">'&'</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
   });
 });
 
@@ -34,8 +32,6 @@ describe('highlightFile', () => {
   });
 
   it('escapes unknown file types instead of rendering them', () => {
-    expect(highlightFile('notes.unknownext', '<script>alert(1)</script>')).toBe(
-      '&lt;script&gt;alert(1)&lt;/script&gt;',
-    );
+    expect(highlightFile('notes.unknownext', '<script>alert(1)</script>')).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
 });

@@ -12,9 +12,7 @@ export class ConversationApiService {
     if (search.trim()) {
       params = params.set('search', search.trim());
     }
-    return firstValueFrom(
-      this.http.get<PagedResult<ConversationDto>>('/api/conversations', { params }),
-    );
+    return firstValueFrom(this.http.get<PagedResult<ConversationDto>>('/api/conversations', { params }));
   }
 
   create(title: string | null = null): Promise<ConversationDto> {

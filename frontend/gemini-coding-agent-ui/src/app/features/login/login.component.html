@@ -16,13 +16,7 @@
       <form (ngSubmit)="submit()" #form="ngForm">
         <label>
           Username
-          <input
-            name="username"
-            [(ngModel)]="username"
-            required
-            autocomplete="username"
-            autofocus
-          />
+          <input name="username" [(ngModel)]="username" required autocomplete="username" autofocus />
         </label>
 
         <label>
@@ -40,17 +34,9 @@
         @if (setupRequired()) {
           <label>
             Confirm password
-            <input
-              name="confirmPassword"
-              type="password"
-              [(ngModel)]="confirmPassword"
-              required
-              autocomplete="new-password"
-            />
+            <input name="confirmPassword" type="password" [(ngModel)]="confirmPassword" required autocomplete="new-password" />
           </label>
-          <p class="hint">
-            At least 12 characters. Username: 3-50 letters, digits, '.', '_' or '-'.
-          </p>
+          <p class="hint">At least 12 characters. Username: 3-50 letters, digits, '.', '_' or '-'.</p>
         }
 
         @if (error()) {

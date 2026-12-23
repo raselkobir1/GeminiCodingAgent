@@ -45,10 +45,7 @@ export function commandSummary(data: Record<string, unknown> | null | undefined)
   const errors = Number(data['errors'] ?? 0);
   const warnings = Number(data['warnings'] ?? 0);
   if (errors || warnings) {
-    parts.push(
-      `${errors} error${errors === 1 ? '' : 's'}`,
-      `${warnings} warning${warnings === 1 ? '' : 's'}`,
-    );
+    parts.push(`${errors} error${errors === 1 ? '' : 's'}`, `${warnings} warning${warnings === 1 ? '' : 's'}`);
   }
   if (data['testsPassed'] !== null && data['testsPassed'] !== undefined) {
     parts.push(`${data['testsFailed']} failed`, `${data['testsPassed']} passed`);

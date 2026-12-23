@@ -1,14 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  effect,
-  inject,
-  input,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { KnowledgeApiService } from '../../core/api/knowledge-api.service';
@@ -123,9 +113,7 @@ export class WorkspacePageComponent {
       this.workspace.set(workspace);
       this.tree.set(toItems(children));
     } catch (e) {
-      this.pageError.set(
-        errorMessage(e, 'Could not open this workspace. Does the folder still exist?'),
-      );
+      this.pageError.set(errorMessage(e, 'Could not open this workspace. Does the folder still exist?'));
     }
   }
 
@@ -154,9 +142,7 @@ export class WorkspacePageComponent {
     try {
       this.file.set(await this.api.file(this.id(), path));
       if (line) {
-        setTimeout(() =>
-          document.getElementById(`line-${line}`)?.scrollIntoView({ block: 'center' }),
-        );
+        setTimeout(() => document.getElementById(`line-${line}`)?.scrollIntoView({ block: 'center' }));
       }
     } catch (e) {
       this.file.set(null);
@@ -255,10 +241,7 @@ export class WorkspacePageComponent {
 
   protected selectTab(tab: 'files' | 'agent'): void {
     this.activeTab.set(tab);
-    void this.router.navigate([], {
-      queryParams: { tab: tab === 'agent' ? 'agent' : null },
-      replaceUrl: true,
-    });
+    void this.router.navigate([], { queryParams: { tab: tab === 'agent' ? 'agent' : null }, replaceUrl: true });
   }
 
   protected startEdit(): void {
@@ -289,10 +272,7 @@ export class WorkspacePageComponent {
 
   protected async remove(): Promise<void> {
     const w = this.workspace();
-    if (
-      !w ||
-      !window.confirm(`Remove "${w.name}" from the app? The folder and its files are not touched.`)
-    ) {
+    if (!w || !window.confirm(`Remove "${w.name}" from the app? The folder and its files are not touched.`)) {
       return;
     }
     await this.store.remove(w.id);
@@ -302,11 +282,7 @@ export class WorkspacePageComponent {
   private updateItem(path: string, changes: Partial<TreeItem>): void {
     const apply = (items: TreeItem[]): TreeItem[] =>
       items.map((i) =>
-        i.path === path
-          ? { ...i, ...changes }
-          : i.children
-            ? { ...i, children: apply(i.children) }
-            : i,
+        i.path === path ? { ...i, ...changes } : i.children ? { ...i, children: apply(i.children) } : i,
       );
     this.tree.update(apply);
   }

@@ -52,10 +52,9 @@ export class LoginComponent implements OnInit {
       await this.router.navigate(['/chat']);
     } catch (e) {
       const problem = e instanceof HttpErrorResponse ? (e.error as ProblemDetails | null) : null;
-      const fallback =
-        e instanceof HttpErrorResponse && e.status === 429
-          ? 'Too many attempts. Wait a minute and try again.'
-          : 'Something went wrong. Try again.';
+      const fallback = e instanceof HttpErrorResponse && e.status === 429
+        ? 'Too many attempts. Wait a minute and try again.'
+        : 'Something went wrong. Try again.';
       this.error.set(problemMessage(problem, fallback));
     } finally {
       this.busy.set(false);

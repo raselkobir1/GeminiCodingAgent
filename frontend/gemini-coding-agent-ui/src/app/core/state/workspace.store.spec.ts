@@ -4,12 +4,7 @@ import { WorkspaceDto } from '../api/models';
 import { WorkspaceStore } from './workspace.store';
 
 function workspace(id: string, name: string): WorkspaceDto {
-  return {
-    id,
-    name,
-    rootPath: `/code/${name}`,
-    excludedDirectories: [],
-  } as unknown as WorkspaceDto;
+  return { id, name, rootPath: `/code/${name}`, excludedDirectories: [] } as unknown as WorkspaceDto;
 }
 
 describe('WorkspaceStore', () => {
@@ -18,9 +13,7 @@ describe('WorkspaceStore', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    TestBed.configureTestingModule({
-      providers: [{ provide: WorkspaceApiService, useValue: api }],
-    });
+    TestBed.configureTestingModule({ providers: [{ provide: WorkspaceApiService, useValue: api }] });
     store = TestBed.inject(WorkspaceStore);
   });
 

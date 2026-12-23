@@ -27,9 +27,7 @@ export class WorkspaceApiService {
   }
 
   update(id: string, name: string, excludedDirectories: string[]): Promise<WorkspaceDto> {
-    return firstValueFrom(
-      this.http.patch<WorkspaceDto>(`/api/workspaces/${id}`, { name, excludedDirectories }),
-    );
+    return firstValueFrom(this.http.patch<WorkspaceDto>(`/api/workspaces/${id}`, { name, excludedDirectories }));
   }
 
   remove(id: string): Promise<void> {
@@ -54,8 +52,6 @@ export class WorkspaceApiService {
     if (options.glob?.trim()) {
       params = params.set('glob', options.glob.trim());
     }
-    return firstValueFrom(
-      this.http.get<WorkspaceSearchResultDto>(`/api/workspaces/${id}/search`, { params }),
-    );
+    return firstValueFrom(this.http.get<WorkspaceSearchResultDto>(`/api/workspaces/${id}/search`, { params }));
   }
 }

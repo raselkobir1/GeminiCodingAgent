@@ -14,9 +14,7 @@ export class WorkspaceStore {
 
   async register(rootPath: string, name: string | null): Promise<WorkspaceDto> {
     const created = await this.api.register(rootPath, name);
-    this.workspaces.update((list) =>
-      [...list, created].sort((a, b) => a.name.localeCompare(b.name)),
-    );
+    this.workspaces.update((list) => [...list, created].sort((a, b) => a.name.localeCompare(b.name)));
     return created;
   }
 
