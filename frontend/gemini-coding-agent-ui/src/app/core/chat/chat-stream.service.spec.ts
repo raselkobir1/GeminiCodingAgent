@@ -25,7 +25,7 @@ describe('dispatch', () => {
 describe('ChatStreamService.send', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  async function sentBody(attachmentIds?: string[]): Promise<unknown> {
+  async function sentBody(attachmentIds?: string[], contextIds?: string[]): Promise<unknown> {
     const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
     vi.stubGlobal('fetch', fetchMock);
     const { TestBed } = await import('@angular/core/testing');
@@ -33,7 +33,7 @@ describe('ChatStreamService.send', () => {
     const { ChatStreamService } = await import('./chat-stream.service');
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'login', children: [] }])] });
     const handlers = { onStart: vi.fn(), onDelta: vi.fn(), onUsage: vi.fn(), onError: vi.fn(), onEnd: vi.fn() };
-    await TestBed.inject(ChatStreamService).send('c1', 'hi', handlers, new AbortController().signal, attachmentIds);
+    await TestBed.inject(ChatStreamService).send('c1', 'hi', handlers, new AbortController().signal, attachmentIds, contextIds);
     return JSON.parse(fetchMock.mock.calls[0][1].body as string);
   }
 
@@ -43,5 +43,9 @@ describe('ChatStreamService.send', () => {
 
   it('sends attachment ids with the message', async () => {
     expect(await sentBody(['a1', 'a2'])).toEqual({ content: 'hi', attachmentIds: ['a1', 'a2'] });
+  });
+
+  it('sends earlier conversations used as context', async () => {
+    expect(await sentBody([], ['c9'])).toEqual({ content: 'hi', contextConversationIds: ['c9'] });
   });
 });

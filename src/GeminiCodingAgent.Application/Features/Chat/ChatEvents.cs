@@ -1,6 +1,7 @@
 namespace GeminiCodingAgent.Application.Features.Chat;
 
-public sealed record SendMessageRequest(string Content, IReadOnlyList<Guid>? AttachmentIds = null);
+/// <summary><paramref name="ContextConversationIds"/>: earlier conversations whose summaries are added as background (Phase 6).</summary>
+public sealed record SendMessageRequest(string Content, IReadOnlyList<Guid>? AttachmentIds = null, IReadOnlyList<Guid>? ContextConversationIds = null);
 
 /// <summary>Events streamed to the client while the assistant answers.</summary>
 public abstract record ChatStreamEvent;

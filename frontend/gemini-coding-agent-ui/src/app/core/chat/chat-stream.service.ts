@@ -53,6 +53,7 @@ export class ChatStreamService {
     handlers: ChatStreamHandlers,
     signal: AbortSignal,
     attachmentIds: string[] = [],
+    contextConversationIds: string[] = [],
   ): Promise<void> {
     const token = this.auth.token;
     const response = await fetch(`/api/conversations/${conversationId}/messages`, {
@@ -62,7 +63,11 @@ export class ChatStreamService {
         Accept: 'text/event-stream',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify(attachmentIds.length ? { content, attachmentIds } : { content }),
+      body: JSON.stringify({
+        content,
+        ...(attachmentIds.length ? { attachmentIds } : {}),
+        ...(contextConversationIds.length ? { contextConversationIds } : {}),
+      }),
       signal,
     });
 

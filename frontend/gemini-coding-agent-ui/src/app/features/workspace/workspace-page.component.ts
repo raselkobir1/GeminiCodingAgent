@@ -1,8 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { KnowledgeApiService } from '../../core/api/knowledge-api.service';
 import { WorkspaceApiService } from '../../core/api/workspace-api.service';
-import { FileContentDto, TreeNodeDto, WorkspaceDto, WorkspaceSearchResultDto, errorMessage } from '../../core/api/models';
+import {
+  CodeHitDto,
+  FileContentDto,
+  IndexStatusDto,
+  TreeNodeDto,
+  WorkspaceDto,
+  WorkspaceSearchResultDto,
+  errorMessage,
+} from '../../core/api/models';
 import { WorkspaceStore } from '../../core/state/workspace.store';
 import { highlightFile } from '../../shared/markdown/render-markdown';
 import { AgentPanelComponent } from '../agent/agent-panel.component';
@@ -32,6 +41,8 @@ export class WorkspacePageComponent {
   private readonly api = inject(WorkspaceApiService);
   private readonly store = inject(WorkspaceStore);
   private readonly router = inject(Router);
+  private readonly knowledge = inject(KnowledgeApiService);
+  private pollTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly id = input.required<string>();
   /** Query parameter ?tab=agent opens the agent tab. */
@@ -54,6 +65,15 @@ export class WorkspacePageComponent {
   protected caseSensitive = false;
   protected glob = '';
 
+  /** Text search (exact, regex) or search by meaning over the index (Phase 6). */
+  protected readonly searchMode = signal<'text' | 'meaning'>('text');
+  protected readonly meaningResults = signal<CodeHitDto[] | null>(null);
+  protected readonly indexStatus = signal<IndexStatusDto | null>(null);
+  protected readonly indexBusy = computed(() => {
+    const s = this.indexStatus()?.state;
+    return s === 'queued' || s === 'running';
+  });
+
   protected readonly editing = signal(false);
   protected editName = '';
   protected editExclusions = '';
@@ -68,6 +88,7 @@ export class WorkspacePageComponent {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.pollTimer));
     effect(() => this.activeTab.set(this.tab() === 'agent' ? 'agent' : 'files'));
     effect(() => {
       const id = this.id();
@@ -80,7 +101,10 @@ export class WorkspacePageComponent {
     this.tree.set([]);
     this.file.set(null);
     this.results.set(null);
+    this.meaningResults.set(null);
+    this.indexStatus.set(null);
     this.pageError.set(null);
+    void this.refreshIndex(id);
     try {
       const [workspace, children] = await Promise.all([this.api.get(id), this.api.files(id, '')]);
       if (id !== this.id()) {
@@ -131,6 +155,11 @@ export class WorkspacePageComponent {
   protected async search(): Promise<void> {
     if (!this.query.trim()) {
       this.results.set(null);
+      this.meaningResults.set(null);
+      return;
+    }
+    if (this.searchMode() === 'meaning') {
+      await this.searchByMeaning();
       return;
     }
     this.searching.set(true);
@@ -149,6 +178,64 @@ export class WorkspacePageComponent {
       this.searchError.set(errorMessage(e, 'Search failed.'));
     } finally {
       this.searching.set(false);
+    }
+  }
+
+  private async searchByMeaning(): Promise<void> {
+    this.searching.set(true);
+    this.searchError.set(null);
+    this.results.set(null);
+    try {
+      const result = await this.knowledge.search(this.query, 'code', this.id());
+      if (!result.workspaceIndexed) {
+        this.searchError.set('Index the workspace first to search by meaning.');
+      }
+      this.meaningResults.set(result.code);
+    } catch (e) {
+      this.meaningResults.set(null);
+      this.searchError.set(errorMessage(e, 'Search failed.'));
+    } finally {
+      this.searching.set(false);
+    }
+  }
+
+  protected setSearchMode(mode: 'text' | 'meaning'): void {
+    this.searchMode.set(mode);
+    this.results.set(null);
+    this.meaningResults.set(null);
+    this.searchError.set(null);
+  }
+
+  protected clearResults(): void {
+    this.results.set(null);
+    this.meaningResults.set(null);
+  }
+
+  protected async startIndex(): Promise<void> {
+    try {
+      this.indexStatus.set(await this.knowledge.index(this.id()));
+      this.schedulePoll();
+    } catch (e) {
+      this.searchError.set(errorMessage(e, 'Could not start indexing.'));
+    }
+  }
+
+  private async refreshIndex(id: string): Promise<void> {
+    try {
+      const status = await this.knowledge.status(id);
+      if (id === this.id()) {
+        this.indexStatus.set(status);
+        this.schedulePoll();
+      }
+    } catch {
+      // The index is optional; the page works without it.
+    }
+  }
+
+  private schedulePoll(): void {
+    clearTimeout(this.pollTimer);
+    if (this.indexBusy()) {
+      this.pollTimer = setTimeout(() => void this.refreshIndex(this.id()), 1000);
     }
   }
 

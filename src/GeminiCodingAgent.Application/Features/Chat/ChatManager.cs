@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using GeminiCodingAgent.Application.Common;
 using GeminiCodingAgent.Application.Features.Attachments;
+using GeminiCodingAgent.Application.Features.Knowledge;
 using GeminiCodingAgent.Application.Interfaces.AI;
 using GeminiCodingAgent.Application.Interfaces.FileSystem;
 using GeminiCodingAgent.Application.Interfaces.Persistence;
@@ -28,6 +29,9 @@ public sealed partial class ChatManager(
     IOptions<AIOptions> aiOptions,
     IOptions<ChatOptions> chatOptions,
     IOptions<AttachmentOptions> attachmentOptions,
+    IOptions<KnowledgeOptions> knowledgeOptions,
+    ConversationMemory memory,
+    KnowledgeQueue knowledgeQueue,
     TimeProvider time,
     ILogger<ChatManager> logger)
 {
@@ -58,6 +62,14 @@ public sealed partial class ChatManager(
         {
             throw RequestValidationException.For(
                 nameof(request.AttachmentIds), $"At most {_attachments.MaxFilesPerMessage} files can be attached to one message.");
+        }
+
+        var contextIds = request.ContextConversationIds?.Distinct().ToList() ?? [];
+        if (contextIds.Count > knowledgeOptions.Value.MaxContextConversations)
+        {
+            throw RequestValidationException.For(
+                nameof(request.ContextConversationIds),
+                $"At most {knowledgeOptions.Value.MaxContextConversations} earlier conversations can be added as context.");
         }
 
         var conversation = await conversations.GetForUserAsync(conversationId, userId, ct)
@@ -98,7 +110,9 @@ public sealed partial class ChatManager(
         var ordered = attachmentIds.Select(id => newAttachments.First(a => a.Id == id)).ToList();
         aiMessages.Add(await ToAIMessageAsync(userMessage, ordered, ct));
 
-        var aiRequest = new AIRequest(_ai.Models.Default, _chat.SystemInstruction, aiMessages, _ai.MaxResponseTokens);
+        var context = await memory.BuildContextAsync(userId, contextIds, conversationId, ct);
+        var instruction = context is null ? _chat.SystemInstruction : _chat.SystemInstruction + "\n\n" + context;
+        var aiRequest = new AIRequest(_ai.Models.Default, instruction, aiMessages, _ai.MaxResponseTokens);
         return new ChatTurn(conversation, userMessage, aiRequest);
     }
 
@@ -205,6 +219,12 @@ public sealed partial class ChatManager(
         messages.Add(assistant);
         turn.Conversation.Touch(time.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(CancellationToken.None);
+
+        if (status == MessageStatus.Completed)
+        {
+            // Project memory (Phase 6): the worker decides whether enough is new to write a summary.
+            knowledgeQueue.Enqueue(new SummarizeConversationJob(userId, turn.Conversation.Id));
+        }
 
         if (status == MessageStatus.Interrupted)
         {

@@ -6,6 +6,7 @@ using GeminiCodingAgent.Application.Features.Attachments;
 using GeminiCodingAgent.Application.Features.Auth;
 using GeminiCodingAgent.Application.Features.Chat;
 using GeminiCodingAgent.Application.Features.Conversations;
+using GeminiCodingAgent.Application.Features.Knowledge;
 using GeminiCodingAgent.Application.Features.Workspaces;
 using GeminiCodingAgent.Application.Security;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +46,14 @@ public static class DependencyInjection
         services.AddScoped<ApprovalManager>();
         services.AddScoped<ChangeSetManager>();
         services.AddScoped<AgentMaintenance>();
+
+        // Project memory (Phase 6)
+        services.AddSingleton<KnowledgeQueue>();
+        services.AddSingleton<IndexJobTracker>();
+        services.AddScoped<ProjectIndexer>();
+        services.AddScoped<KnowledgeManager>();
+        services.AddScoped<ConversationMemory>();
+        services.AddScoped<IToolProvider, KnowledgeToolProvider>();
         return services;
     }
 }

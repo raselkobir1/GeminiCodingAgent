@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using GeminiCodingAgent.Application.Common;
 using GeminiCodingAgent.Application.Features.Chat;
+using GeminiCodingAgent.Application.Features.Knowledge;
+using GeminiCodingAgent.Application.Interfaces.Knowledge;
 using GeminiCodingAgent.Application.Interfaces.AI;
 using GeminiCodingAgent.Application.Interfaces.FileSystem;
 using GeminiCodingAgent.Application.Interfaces.Persistence;
@@ -25,6 +27,9 @@ public sealed class ChatManagerTests
     private readonly IAttachmentStorage _storage = Substitute.For<IAttachmentStorage>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IAIChatService _ai = Substitute.For<IAIChatService>();
+    private readonly IKnowledgeRepository _knowledge = Substitute.For<IKnowledgeRepository>();
+    private readonly IEmbeddingService _embeddings = Substitute.For<IEmbeddingService>();
+    private readonly KnowledgeQueue _queue = new();
     private readonly Conversation _conversation = new(UserId, null, Now);
 
     public ChatManagerTests()
@@ -184,8 +189,55 @@ public sealed class ChatManagerTests
         Microsoft.Extensions.Options.Options.Create(new AIOptions()),
         Microsoft.Extensions.Options.Options.Create(new ChatOptions()),
         Microsoft.Extensions.Options.Options.Create(new AttachmentOptions()),
+        Microsoft.Extensions.Options.Options.Create(new KnowledgeOptions()),
+        new ConversationMemory(
+            _conversations, _messages, _knowledge, _ai, _embeddings, _usage, _unitOfWork,
+            Microsoft.Extensions.Options.Options.Create(new KnowledgeOptions()),
+            Microsoft.Extensions.Options.Options.Create(new AIOptions()),
+            TimeProvider.System),
+        _queue,
         TimeProvider.System,
         NullLogger<ChatManager>.Instance);
+
+    [Fact]
+    public async Task StartTurn_adds_summaries_of_chosen_past_conversations_to_the_instruction()
+    {
+        var past = new Conversation(UserId, "Fix the login bug", Now);
+        _conversations.GetForUserAsync(past.Id, UserId, Arg.Any<CancellationToken>()).Returns(past);
+        _knowledge.GetSummariesAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns([new ConversationSummary(past.Id, UserId, "We fixed JWT expiry handling in AuthManager.", 6, "m", 768, Now)]);
+        var manager = CreateManager();
+
+        var turn = await manager.StartTurnAsync(
+            UserId, _conversation.Id, new SendMessageRequest("Continue", null, [past.Id]), TestContext.Current.CancellationToken);
+
+        Assert.Contains("We fixed JWT expiry handling in AuthManager.", turn.Request.SystemInstruction, StringComparison.Ordinal);
+        Assert.Contains("Fix the login bug", turn.Request.SystemInstruction, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StartTurn_ignores_past_conversations_of_other_users()
+    {
+        var foreign = Guid.NewGuid();
+        _conversations.GetForUserAsync(foreign, UserId, Arg.Any<CancellationToken>()).Returns((Conversation?)null);
+        _knowledge.GetSummariesAsync(UserId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+        var manager = CreateManager();
+
+        var turn = await manager.StartTurnAsync(
+            UserId, _conversation.Id, new SendMessageRequest("Hi", null, [foreign]), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new ChatOptions().SystemInstruction, turn.Request.SystemInstruction);
+    }
+
+    [Fact]
+    public async Task StartTurn_limits_the_number_of_context_conversations()
+    {
+        var manager = CreateManager();
+
+        await Assert.ThrowsAsync<RequestValidationException>(() => manager.StartTurnAsync(
+            UserId, _conversation.Id, new SendMessageRequest("Hi", null, [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()]),
+            TestContext.Current.CancellationToken));
+    }
 
     private Message Msg(MessageRole role, string content) => new(_conversation.Id, role, content, Now);
 

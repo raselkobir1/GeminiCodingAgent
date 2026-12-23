@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { errorMessage } from '../../core/api/models';
+import { KnowledgeApiService } from '../../core/api/knowledge-api.service';
+import { ConversationHitDto, errorMessage } from '../../core/api/models';
 import { ApprovalStore } from '../../core/state/approval.store';
 import { ConversationStore } from '../../core/state/conversation.store';
 import { WorkspaceStore } from '../../core/state/workspace.store';
@@ -21,6 +22,11 @@ export class ShellComponent implements OnDestroy {
   protected readonly workspaces = inject(WorkspaceStore);
   protected readonly approvals = inject(ApprovalStore);
   private readonly router = inject(Router);
+  private readonly knowledge = inject(KnowledgeApiService);
+
+  /** Search conversations by meaning (summaries, Phase 6) instead of by words. */
+  protected readonly byMeaning = signal(false);
+  protected readonly meaningHits = signal<ConversationHitDto[] | null>(null);
 
   protected readonly addingWorkspace = signal(false);
   protected readonly workspaceError = signal<string | null>(null);
@@ -44,7 +50,37 @@ export class ShellComponent implements OnDestroy {
   protected onSearch(value: string): void {
     this.conversations.search.set(value);
     clearTimeout(this.searchTimer);
+    if (this.byMeaning()) {
+      this.searchTimer = setTimeout(() => void this.searchByMeaning(value), 400);
+      return;
+    }
     this.searchTimer = setTimeout(() => void this.conversations.load(), 300);
+  }
+
+  protected toggleByMeaning(): void {
+    this.byMeaning.update((v) => !v);
+    this.meaningHits.set(null);
+    const query = this.conversations.search();
+    if (this.byMeaning()) {
+      void this.searchByMeaning(query);
+    } else {
+      void this.conversations.load();
+    }
+  }
+
+  private async searchByMeaning(query: string): Promise<void> {
+    if (!query.trim()) {
+      this.meaningHits.set(null);
+      return;
+    }
+    try {
+      const result = await this.knowledge.search(query, 'conversations');
+      if (this.byMeaning() && query === this.conversations.search()) {
+        this.meaningHits.set(result.conversations);
+      }
+    } catch {
+      this.meaningHits.set([]);
+    }
   }
 
   protected async renameConversation(id: string, current: string, event: Event): Promise<void> {

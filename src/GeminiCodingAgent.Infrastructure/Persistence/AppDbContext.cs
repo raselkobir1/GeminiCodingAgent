@@ -31,6 +31,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<FileChange> FileChanges => Set<FileChange>();
 
+    public DbSet<ProjectFile> ProjectFiles => Set<ProjectFile>();
+
+    public DbSet<ProjectCodeChunk> ProjectCodeChunks => Set<ProjectCodeChunk>();
+
+    public DbSet<ConversationSummary> ConversationSummaries => Set<ConversationSummary>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 }
