@@ -8,7 +8,7 @@ A personal, local-first AI coding assistant: a chat app plus a coding agent that
 - **Memory:** PostgreSQL + pgvector
 - **Runs on:** macOS and Windows
 
-> **Status:** Phases 1–5 are implemented: streaming chat, workspaces with safe file browsing and search, chat attachments, and the coding agent that edits files with your approval, verifies them by building and testing, and can undo its changes. Its read and build/test tools run in a local MCP server. See [`docs/technical-specification.md`](docs/technical-specification.md) for the full design and roadmap.
+> **Status:** all 7 phases are implemented: streaming chat, workspaces, the coding agent with approvals, undo, build/test and a local MCP server, search by meaning and conversation memory, plans, agent profiles, and the tasks and usage pages. Read the illustrated [app guide](docs/app-guide.html) (purpose, how to use it, architecture) and [`docs/technical-specification.md`](docs/technical-specification.md) for the full design.
 
 ## Prerequisites
 
