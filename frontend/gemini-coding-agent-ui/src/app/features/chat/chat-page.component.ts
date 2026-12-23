@@ -15,7 +15,8 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ATTACHMENT_ACCEPT, AttachmentApiService } from '../../core/api/attachment-api.service';
 import { ConversationApiService } from '../../core/api/conversation-api.service';
-import { AttachmentDto, MessageRole, MessageStatus, errorMessage } from '../../core/api/models';
+import { KnowledgeApiService } from '../../core/api/knowledge-api.service';
+import { AttachmentDto, ConversationHitDto, MessageRole, MessageStatus, errorMessage } from '../../core/api/models';
 import { ConversationStore } from '../../core/state/conversation.store';
 import { ChatRequestError, ChatStreamService, Usage } from '../../core/chat/chat-stream.service';
 import { MarkdownComponent } from '../../shared/markdown/markdown.component';
@@ -39,6 +40,13 @@ interface PendingFile {
 }
 
 const MAX_FILES = 5;
+const MAX_CONTEXT = 3;
+
+/** An earlier conversation added as background to the messages of this one (Phase 6). */
+export interface ContextConversation {
+  id: string;
+  title: string;
+}
 
 @Component({
   selector: 'app-chat-page',
@@ -53,7 +61,16 @@ export class ChatPageComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly attachmentsApi = inject(AttachmentApiService);
   private readonly store = inject(ConversationStore);
+  private readonly knowledge = inject(KnowledgeApiService);
   protected readonly accept = ATTACHMENT_ACCEPT;
+  protected readonly maxContext = MAX_CONTEXT;
+
+  /** Past conversations used as context; they stay until removed or the conversation changes. */
+  protected readonly context = signal<ContextConversation[]>([]);
+  protected readonly contextPickerOpen = signal(false);
+  protected readonly contextResults = signal<ConversationHitDto[] | null>(null);
+  protected readonly contextError = signal<string | null>(null);
+  protected contextQuery = '';
 
   /** Conversation ID from the route (/chat/:id), bound by withComponentInputBinding. */
   readonly id = input<string | undefined>();
@@ -182,6 +199,7 @@ export class ChatPageComponent implements OnDestroy {
           },
           this.abort.signal,
           attachments.map((a) => a.id),
+          this.context().map((c) => c.id),
         );
         patch((m) => (m.status === 'streaming' ? { ...m, status: 'interrupted' } : m));
       } catch (e) {
@@ -215,8 +233,43 @@ export class ChatPageComponent implements OnDestroy {
     return '';
   }
 
+  protected toggleContextPicker(): void {
+    this.contextPickerOpen.update((open) => !open);
+    this.contextResults.set(null);
+    this.contextError.set(null);
+  }
+
+  protected async searchContext(): Promise<void> {
+    const query = this.contextQuery.trim();
+    if (!query) {
+      return;
+    }
+    this.contextError.set(null);
+    try {
+      const result = await this.knowledge.search(query, 'conversations', undefined, 8);
+      this.contextResults.set(result.conversations.filter((c) => c.conversationId !== this.id()));
+    } catch (e) {
+      this.contextError.set(errorMessage(e, 'Search failed.'));
+    }
+  }
+
+  protected addContext(hit: ConversationHitDto): void {
+    if (this.context().length >= MAX_CONTEXT || this.context().some((c) => c.id === hit.conversationId)) {
+      return;
+    }
+    this.context.update((list) => [...list, { id: hit.conversationId, title: hit.title }]);
+    this.contextPickerOpen.set(false);
+  }
+
+  protected removeContext(id: string): void {
+    this.context.update((list) => list.filter((c) => c.id !== id));
+  }
+
   private async openConversation(id: string | undefined): Promise<void> {
     this.pageError.set(null);
+    if (this.skipLoadFor !== id) {
+      this.context.set([]);
+    }
     if (!id) {
       this.messages.set([]);
       return;

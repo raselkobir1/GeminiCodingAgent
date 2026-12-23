@@ -83,6 +83,14 @@ The server also works with other MCP clients. It is built to `src/GeminiCodingAg
 
 On its own the server offers only the read-only tools. Add `--allow-commands` for build/test/npm and `--allow-writes` for file changes. Outside this app nothing asks you before those run (unless your MCP client does), and changes cannot be undone. Workspace settings come from environment variables prefixed `GCA_MCP_` (e.g. `GCA_MCP_Workspace__MaxFileSizeBytes`).
 
+### Search by meaning and project memory
+
+Open a workspace and click **Index** (above the search box). The app splits the project's source files into chunks (C# by class and member, other files by 60-line windows), embeds them with `gemini-embedding-2` at 768 dimensions and stores them in PostgreSQL with pgvector. **Update index** only re-embeds files whose content changed and drops deleted files. Secret files, excluded and build folders, lock files and files over 256 KB are never indexed. Then switch the search box to **Meaning** and describe what you are looking for ("where are invoices totalled"). The agent uses the same index through its `search_knowledge` tool.
+
+Conversations are summarized in the background (with the cheap model) after every few messages. Tick **By meaning** under the conversation search to find them by topic, and use the 🧠 button in the chat box to add up to 3 earlier conversations as background for the current one.
+
+Indexing and summaries call the Gemini API and count toward your usage. Settings are under `Knowledge` in `appsettings.json`.
+
 ### Attachments
 
 Use the 📎 button in the chat box to attach up to 5 files (10 MB each): code and text files, PNG/JPEG/WebP images, and PDFs. Secret files are refused. Attachments are stored under the app's data folder, not in your project.
@@ -126,5 +134,5 @@ docs/                                 Technical specification
 3. ~~Tools, function calling and approvals~~
 4. ~~Command execution and verification~~
 5. ~~MCP~~
-6. RAG and project memory
+6. ~~RAG and project memory~~
 7. Advanced agent experience

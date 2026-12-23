@@ -9,6 +9,8 @@ using GeminiCodingAgent.Infrastructure.AI.Fake;
 using GeminiCodingAgent.Infrastructure.AI.Gemini;
 using GeminiCodingAgent.Application.Features.Agent.Tools.Mcp;
 using GeminiCodingAgent.Infrastructure.FileSystem;
+using GeminiCodingAgent.Infrastructure.Knowledge;
+using GeminiCodingAgent.Application.Interfaces.Knowledge;
 using GeminiCodingAgent.Infrastructure.Mcp;
 using GeminiCodingAgent.Infrastructure.Options;
 using GeminiCodingAgent.Infrastructure.Persistence;
@@ -53,6 +55,12 @@ public static class DependencyInjection
         services.AddScoped<IToolExecutionLogRepository, ToolExecutionLogRepository>();
         services.AddScoped<IToolPolicyRepository, ToolPolicyRepository>();
         services.AddScoped<IFileChangeSetRepository, FileChangeSetRepository>();
+
+        // Project memory (Phase 6)
+        services.Configure<KnowledgeOptions>(configuration.GetSection(KnowledgeOptions.SectionName));
+        services.AddScoped<IKnowledgeRepository, KnowledgeRepository>();
+        services.AddSingleton<ICodeChunker, RoslynCodeChunker>();
+        services.AddHostedService<KnowledgeWorker>();
 
         services.AddSingleton<IFileSystem, LocalFileSystem>();
         services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
@@ -114,6 +122,7 @@ public static class DependencyInjection
         if (string.Equals(ai.Provider, "Fake", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IAIChatService, FakeAIChatService>();
+            services.AddSingleton<IEmbeddingService, FakeEmbeddingService>();
             return;
         }
 
@@ -138,6 +147,20 @@ public static class DependencyInjection
                 o.TotalRequestTimeout.Timeout = attemptTimeout * 4;
                 o.CircuitBreaker.SamplingDuration = attemptTimeout * 2;
                 o.Retry.MaxRetryAttempts = 3;
+                o.Retry.UseJitter = true;
+            });
+
+        services.AddHttpClient<IEmbeddingService, GeminiEmbeddingService>(client =>
+            {
+                client.BaseAddress = gemini.BaseUrl;
+                client.Timeout = Timeout.InfiniteTimeSpan;
+            })
+            .AddStandardResilienceHandler(o =>
+            {
+                o.AttemptTimeout.Timeout = attemptTimeout;
+                o.TotalRequestTimeout.Timeout = attemptTimeout * 4;
+                o.CircuitBreaker.SamplingDuration = attemptTimeout * 2;
+                o.Retry.MaxRetryAttempts = 4;
                 o.Retry.UseJitter = true;
             });
     }

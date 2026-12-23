@@ -212,3 +212,54 @@ export interface ToolPolicyDto {
 }
 
 export type ToolPolicyValue = 'allow' | 'require-approval' | 'deny';
+
+// ---- Project memory (Phase 6) ----
+
+export type IndexState = 'not-indexed' | 'queued' | 'running' | 'completed' | 'failed';
+
+export interface IndexRunDto {
+  state: IndexState;
+  startedAt: string | null;
+  finishedAt: string | null;
+  filesScanned: number;
+  filesIndexed: number;
+  filesRemoved: number;
+  filesSkipped: number;
+  chunksEmbedded: number;
+  truncated: boolean;
+  error: string | null;
+}
+
+export interface IndexStatusDto {
+  workspaceId: string;
+  state: IndexState;
+  indexedFiles: number;
+  chunks: number;
+  lastIndexedAt: string | null;
+  embeddingModel: string | null;
+  activeEmbeddingModel: string;
+  currentRun: IndexRunDto | null;
+}
+
+export interface CodeHitDto {
+  path: string;
+  startLine: number;
+  endLine: number;
+  symbol: string | null;
+  content: string;
+  score: number;
+}
+
+export interface ConversationHitDto {
+  conversationId: string;
+  title: string;
+  summary: string;
+  updatedAt: string;
+  score: number;
+}
+
+export interface KnowledgeSearchResultDto {
+  code: CodeHitDto[];
+  conversations: ConversationHitDto[];
+  workspaceIndexed: boolean;
+}

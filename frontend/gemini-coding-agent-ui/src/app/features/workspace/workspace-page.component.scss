@@ -224,3 +224,35 @@
   flex: 1;
   min-height: 0;
 }
+
+.index-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.search .mode {
+  display: flex;
+  gap: 4px;
+
+  button {
+    flex: 1;
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    font-size: 12px;
+
+    &.active {
+      background: var(--hover);
+      font-weight: 600;
+    }
+  }
+}
+
+.match .score {
+  font-size: 11px;
+  opacity: 0.6;
+}

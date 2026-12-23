@@ -9,26 +9,64 @@
       [value]="conversations.search()"
       (input)="onSearch($any($event.target).value)"
     />
+    <label class="meaning-toggle" title="Find conversations by topic using their summaries">
+      <input type="checkbox" [checked]="byMeaning()" (change)="toggleByMeaning()" /> By meaning
+    </label>
 
-    <nav class="list conversations">
-      @for (c of conversations.conversations(); track c.id) {
-        <a class="item" [routerLink]="['/chat', c.id]" routerLinkActive="active">
-          <span class="title" [title]="c.title">{{ c.title }}</span>
-          <span class="actions">
-            <button class="icon" title="Rename" (click)="renameConversation(c.id, c.title, $event)">✎</button>
-            <button class="icon" title="Delete" (click)="deleteConversation(c.id, c.title, $event)">🗑</button>
-          </span>
-        </a>
-      } @empty {
-        <p class="empty">{{ conversations.search() ? 'No matches.' : 'No conversations yet.' }}</p>
-      }
-    </nav>
+    @if (byMeaning() && meaningHits(); as hits) {
+      <nav class="list conversations">
+        @for (h of hits; track h.conversationId) {
+          <a
+            class="item"
+            [routerLink]="['/chat', h.conversationId]"
+            routerLinkActive="active"
+            [title]="h.summary"
+          >
+            <span class="title">{{ h.title }}</span>
+          </a>
+        } @empty {
+          <p class="empty">No matching summaries yet.</p>
+        }
+      </nav>
+    } @else {
+      <nav class="list conversations">
+        @for (c of conversations.conversations(); track c.id) {
+          <a class="item" [routerLink]="['/chat', c.id]" routerLinkActive="active">
+            <span class="title" [title]="c.title">{{ c.title }}</span>
+            <span class="actions">
+              <button
+                class="icon"
+                title="Rename"
+                (click)="renameConversation(c.id, c.title, $event)"
+              >
+                ✎
+              </button>
+              <button
+                class="icon"
+                title="Delete"
+                (click)="deleteConversation(c.id, c.title, $event)"
+              >
+                🗑
+              </button>
+            </span>
+          </a>
+        } @empty {
+          <p class="empty">
+            {{ conversations.search() ? 'No matches.' : 'No conversations yet.' }}
+          </p>
+        }
+      </nav>
+    }
 
     @if (approvals.pending().length) {
       <section class="approvals">
         <header>Waiting for your approval ({{ approvals.pending().length }})</header>
         @for (p of approvals.pending(); track p.approval.id) {
-          <a class="item" [routerLink]="['/workspaces', p.workspaceId, 'runs', p.approval.runId]" [title]="p.task">
+          <a
+            class="item"
+            [routerLink]="['/workspaces', p.workspaceId, 'runs', p.approval.runId]"
+            [title]="p.task"
+          >
             <span class="title">⏳ {{ p.approval.summary }}</span>
           </a>
         }
@@ -38,16 +76,27 @@
     <section class="workspaces">
       <header>
         <span>Workspaces</span>
-        <button class="icon" [title]="addingWorkspace() ? 'Cancel' : 'Add workspace'" (click)="toggleAddWorkspace()">
+        <button
+          class="icon"
+          [title]="addingWorkspace() ? 'Cancel' : 'Add workspace'"
+          (click)="toggleAddWorkspace()"
+        >
           {{ addingWorkspace() ? '×' : '+' }}
         </button>
       </header>
 
       @if (addingWorkspace()) {
         <form class="add-workspace" (ngSubmit)="addWorkspace()">
-          <input name="path" [(ngModel)]="newWorkspacePath" placeholder="Full folder path, e.g. D:\\Projects\\MyApi" required />
+          <input
+            name="path"
+            [(ngModel)]="newWorkspacePath"
+            placeholder="Full folder path, e.g. D:\\Projects\\MyApi"
+            required
+          />
           <input name="name" [(ngModel)]="newWorkspaceName" placeholder="Name (optional)" />
-          <button type="submit" [disabled]="savingWorkspace() || !newWorkspacePath.trim()">Add</button>
+          <button type="submit" [disabled]="savingWorkspace() || !newWorkspacePath.trim()">
+            Add
+          </button>
         </form>
       }
       @if (workspaceError()) {
@@ -56,7 +105,12 @@
 
       <nav class="list">
         @for (w of workspaces.workspaces(); track w.id) {
-          <a class="item" [routerLink]="['/workspaces', w.id]" routerLinkActive="active" [title]="w.rootPath">
+          <a
+            class="item"
+            [routerLink]="['/workspaces', w.id]"
+            routerLinkActive="active"
+            [title]="w.rootPath"
+          >
             <span class="title">📁 {{ w.name }}</span>
           </a>
         } @empty {
