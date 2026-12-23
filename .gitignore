@@ -45,3 +45,7 @@ appsettings.Production.json
 .data/
 logs/
 *.log
+
+# Docker: example settings are committed, the default projects folder is not
+!.env.example
+workspaces/

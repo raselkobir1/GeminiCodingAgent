@@ -247,7 +247,8 @@ GeminiCodingAgent/
 │   ├── GeminiCodingAgent.UnitTests/
 │   └── GeminiCodingAgent.IntegrationTests/
 ├── docker/
-│   └── docker-compose.yml
+│   ├── api.Dockerfile, web.Dockerfile, nginx.conf
+│   (docker-compose.yml is in the repository root)
 ├── docs/
 │   ├── technical-specification.md   # this document
 │   ├── architecture.md

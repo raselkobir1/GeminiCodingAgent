@@ -18,6 +18,14 @@
 *.ps1     text eol=crlf
 *.cmd     text eol=crlf
 
+# Read inside Linux containers: always LF, also on Windows checkouts.
+*Dockerfile       text eol=lf
+*.Dockerfile      text eol=lf
+docker/*.conf     text eol=lf
+docker-compose.yml text eol=lf
+.env.example      text eol=lf
+.dockerignore     text eol=lf
+
 *.png binary
 *.jpg binary
 *.ico binary
